@@ -11,7 +11,10 @@ export function exportTranscript(room: Snapshot, format: string): string {
       .join("\n");
   if (format !== "srt") throw new Error("Unsupported format");
   const timed = segments.filter(
-    (s) => s.startMs !== undefined && s.endMs !== undefined,
+    (s) =>
+      s.channel === "original" &&
+      s.startMs !== undefined &&
+      s.endMs !== undefined,
   );
   if (!timed.length)
     throw new Error(

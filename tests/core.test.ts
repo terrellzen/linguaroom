@@ -118,6 +118,9 @@ test("exports refuse untimed SRT and never contain credentials", () => {
     metrics: {},
   };
   assert.throws(() => exportTranscript(room, "srt"), /timestamps/);
+  // Even a provider-supplied translation timestamp cannot produce an SRT cue.
+  Object.assign(room.segments[0], { startMs: 0, endMs: 500 });
+  assert.throws(() => exportTranscript(room, "srt"), /timestamps/);
   assert.match(exportTranscript(room, "txt"), /Hello/);
   room.segments.push({
     id: "b",

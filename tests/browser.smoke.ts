@@ -1,5 +1,8 @@
 /** Desktop Chromium/Firefox smoke test: synthetic microphone + normalized mock provider.
  * Install with npx playwright install chromium. Never establishes real AI accuracy. */
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { chromium, firefox } from "playwright";
 import { createApp } from "../apps/server/src/app.js";
@@ -60,6 +63,7 @@ class BrowserMock implements SpeechProvider {
 }
 const provider = new BrowserMock();
 const { app } = await createApp(provider, {
+  DATA_DIR: mkdtempSync(join(tmpdir(), "linguaroom-browser-")),
   HOST_PASSWORD: "browser-test-host",
   LOG_LEVEL: "silent",
 });
@@ -93,12 +97,16 @@ try {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(`${origin}/?mode=server`);
+  page.setDefaultTimeout(15000);
   await page.locator("#password").fill("browser-test-host");
   await page.locator("#sign-in").click();
   await page.locator("#setup-toggle").click();
   await page.locator("#controls").waitFor({ state: "visible" });
   await page.locator("#key").fill("synthetic-test-key");
-  await page.locator(".close-settings").click();
+  await page.check("#save");
+  await page.click("#devices");
+  await page.fill("#name", "Project kickoff");
+  page.on("dialog", (dialog) => dialog.accept());
   await page.locator("#start").click();
   await page
     .getByText("Hello everyone. Welcome to our meeting.", { exact: true })
@@ -153,6 +161,123 @@ try {
       speakerId: "1",
       channel: "translation",
     });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.locator("#captions .caption-meta button").first().click();
+  await page.fill("#speaker-name", "Alex Lee");
+  await page.click("#speaker .primary");
+  await page
+    .locator("#captions button")
+    .first()
+    .filter({ hasText: "Alex Lee" })
+    .waitFor();
+  for (const [language, text] of [
+    ["de", "Guten Morgen!"],
+    ["fr", "On commence ?"],
+    ["es", "Sí, adelante."],
+  ]) {
+    provider.callbacks!.segment({
+      id: language,
+      revision: 1,
+      final: true,
+      original: text,
+      translated: "",
+      targetLanguage: "en",
+      sourceLanguage: language,
+      speakerId: "1",
+      channel: "original",
+    });
+    await page.locator("#captions").getByText(text).waitFor();
+  }
+  caption("late", "Good morning! Shall we start?");
+  await page.locator('[data-segment="late"]').waitFor();
+  await page.screenshot({ path: "/tmp/flow.png" });
+  await page.click("#full");
+  await page.click("#full");
+  assert.ok(await page.isVisible("nav"));
+  await page.evaluate(() =>
+    Object.defineProperty(document.documentElement, "requestFullscreen", {
+      configurable: true,
+      value: Promise.reject.bind(Promise, new Error("blocked")),
+    }),
+  );
+  const tab = async (name: string) =>
+    page.locator("nav").getByText(name).click();
+  for (const view of ["Flow", "Stage", "Dual"]) {
+    await tab(view);
+    if (view === "Dual") await page.click("#flip");
+    for (const [width, height] of [
+      [390, 800],
+      [820, 390],
+      [320, 640],
+    ]) {
+      await page.setViewportSize({ width, height });
+      assert.equal(await page.inputValue("#target"), "en");
+      assert.ok(await page.isDisabled("#target"));
+      if (view === "Dual") {
+        const top = page.locator("#pane-original"),
+          bottom = page.locator("#pane-translation");
+        assert.ok(
+          (await top.boundingBox())!.y < (await bottom.boundingBox())!.y,
+        );
+        assert.match(
+          await top.evaluate((e) => getComputedStyle(e).transform),
+          /^matrix\(-1/,
+        );
+        assert.equal(
+          await bottom.evaluate((e) => getComputedStyle(e).transform),
+          "none",
+        );
+        if (width !== 320)
+          await page.screenshot({ path: `/tmp/dual-${width}.png` });
+      }
+      await page.click("#full");
+      assert.equal(await page.isVisible("nav"), false);
+      for (const selector of [
+        "#full",
+        "#prefs",
+        "#pause",
+        "#stop",
+        "#status",
+      ]) {
+        const box = await page.locator(selector).boundingBox();
+        assert.ok(
+          box &&
+            box.y >= 0 &&
+            box.y + box.height <= height &&
+            box.x >= 0 &&
+            box.x + box.width <= width,
+          selector,
+        );
+      }
+      await page.keyboard.press("Escape");
+      assert.ok(await page.isVisible("nav"));
+      assert.ok(await page.locator("#full:focus").count());
+    }
+  }
+  await page.click("#swap");
+  assert.ok(await page.isVisible("#pane-translation.first"));
+  await page.click("#prefs");
+  await page.uncheck("#original");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.isVisible("#flip"), false);
+  assert.equal(
+    await page
+      .locator("#pane-translation")
+      .evaluate((e) => getComputedStyle(e).transform),
+    "none",
+  );
+  await page.click("#prefs");
+  await page.check("#original");
+  await page.locator("#size").press("End");
+  await page.keyboard.press("Escape");
+  await page.click("#flip");
+  await page.setViewportSize({ width: 820, height: 390 });
+  assert.equal(
+    (await page.locator("#pane-original").boundingBox())!.y,
+    (await page.locator("#pane-translation").boundingBox())!.y,
+  );
+  assert.equal(provider.connections, 1);
+  await tab("Flow");
   for (let i = 0; i < 40; i++)
     caption(
       `scroll-${i}`,
@@ -213,10 +338,38 @@ try {
       "Jumping to the bottom must resume following new captions",
     );
   }
+  await tab("Dual");
+  await page.click("#flip");
+  await page.locator("#dualtranslation").evaluate((e) => (e.scrollTop = 100));
+  await page.locator("#dualtranslation-live").waitFor();
+  caption("another", "Follow independently. ".repeat(30));
+  await page.locator('#dualtranslation [data-segment="another"]').waitFor();
+  assert.equal(
+    await page.locator("#dualtranslation").evaluate((e) => e.scrollTop),
+    100,
+  );
+  await page.click("#dualtranslation-live");
+  await page.click("#setup-toggle");
+  await page.getByText("Sharing & diagnostics").click();
+  await page.click("#rotate");
+  await viewer.getByText(/Access expired or revoked/).waitFor();
+  await page.click(".close-settings");
   await page.locator("#stop").click();
   await page
     .getByText("Meeting ended. API key reference discarded.", { exact: true })
     .waitFor();
+  await page.click("#setup-toggle");
+  await page.click("#saved");
+  const savedLink = page.locator("#saved-list a");
+  await savedLink.waitFor();
+  const savedResponse = await context.request.get(
+    new URL((await savedLink.getAttribute("href"))!, origin).href,
+  );
+  assert.equal((await savedResponse.json()).name, "Project kickoff");
+  await page.click("#saved-list button");
+  await savedLink.waitFor({ state: "detached" });
+  await page.click("#logout");
+  await page.locator("#sign-in").waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "Browser smoke passed: fake microphone AudioWorklet, PCM relay, captions, pause/resume, read-only viewer, mobile layout, stop; no Soniox call.",
@@ -336,7 +489,10 @@ try {
     },
   );
   const device = await standaloneContext.newPage();
+  device.on("dialog", (dialog) => dialog.accept());
   const startStalled = async () => {
+    if (await device.locator("#new").isVisible())
+      await device.locator("#new").click();
     await device.evaluate(() => {
       (window as typeof window & { forceAudioStall: boolean }).forceAudioStall =
         true;
@@ -369,6 +525,7 @@ try {
       apiRequests.push(request.url());
   });
   await device.goto(origin);
+  device.setDefaultTimeout(15500);
   for (const viewport of [
     { width: 568, height: 280 },
     { width: 844, height: 390 },
@@ -388,7 +545,6 @@ try {
         settings.y + settings.height <= viewport.height,
       "Settings dialog stays within landscape viewport",
     );
-    await device.locator(".close-settings").click();
   }
   await device.setViewportSize({ width: 390, height: 844 });
 
@@ -469,7 +625,14 @@ try {
   }
   assert.equal(standaloneConnections, 0);
   await device.locator("#microphone-test summary").click();
+  await device.click("#devices");
   await device.locator("#key").fill("synthetic-personal-key");
+  await device.check("#remember-key");
+  await device.uncheck("#remember-key");
+  assert.equal(
+    await device.evaluate(() => localStorage.getItem("linguaroom.soniox-key")),
+    null,
+  );
   await device.locator("#remember-key").check();
   await device.reload();
   await device.locator("#setup-toggle").click();
@@ -477,7 +640,7 @@ try {
     await device.locator("#key").inputValue(),
     "synthetic-personal-key",
   );
-  await device.locator(".close-settings").click();
+
   await startStalled();
   await device.setViewportSize({ width: 844, height: 390 });
   for (const selector of ["#restart-microphone", "#stop"]) {
@@ -665,8 +828,10 @@ try {
       .forEach((child) => child.remove());
   });
   const download = device.waitForEvent("download");
+  await device.locator("#export").click();
   await device.getByRole("link", { name: "TXT", exact: true }).click();
   assert.equal((await download).suggestedFilename(), "linguaroom.txt");
+  await device.keyboard.press("Escape");
   await device.screenshot({ path: "/tmp/linguaroom-standalone-desktop.png" });
   await device.setViewportSize({ width: 390, height: 844 });
   await device.screenshot({ path: "/tmp/linguaroom-standalone-mobile.png" });
@@ -711,12 +876,46 @@ try {
   }
   assert.equal(standaloneConnections, 12);
   await device.locator("#setup-toggle").click();
+  if (!(await device.isVisible("#clear-key")))
+    await device
+      .locator("summary")
+      .filter({ hasText: "Provider & privacy" })
+      .click();
   await device.locator("#clear-key").click();
+  await device.click(".close-settings");
+  await device.click("#new");
+  await device.selectOption("#target", "fr");
+  assert.equal(await device.inputValue("#target"), "fr");
+  await device.fill("#key", "synthetic-rejected-key");
+  await device.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      throw new DOMException("Microphone denied", "NotAllowedError");
+    };
+  });
+  await device.click("#start");
+  await device.getByText("Microphone denied", { exact: true }).waitFor();
+  await device.routeWebSocket(
+    "wss://stt-rt.soniox.com/transcribe-websocket",
+    (ws) => ws.onMessage(() => ws.send(JSON.stringify({ error_code: 401 }))),
+  );
+  await device.click("#setup-toggle");
+  await device.click("#test");
+  await device
+    .locator("#notice")
+    .filter({ hasText: "Soniox connection failed" })
+    .waitFor();
   assert.equal(
     await device.evaluate(() => localStorage.getItem("linguaroom.soniox-key")),
     null,
   );
   assert.deepEqual(apiRequests, []);
+  await device.route("https://shared.example/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "Shared server" }),
+  );
+  await device.getByText("Shared server (optional)").click();
+  await device.fill("#server-url", "https://shared.example/");
+  await device.click("#open-server");
+  await device.waitForURL("https://shared.example/?mode=server");
   assert.deepEqual(standaloneErrors, []);
   await standaloneContext.close();
   console.log(

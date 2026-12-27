@@ -8,6 +8,7 @@ import {
 /** Device-owned session; no application server or credentials are involved. */
 export class StandaloneSession {
   room: Snapshot | null = null;
+  readonly corrections = new Map<string, string>();
   socket?: WebSocket;
   private keepalive?: ReturnType<typeof setInterval>;
   private limit?: ReturnType<typeof setTimeout>;
@@ -30,6 +31,7 @@ export class StandaloneSession {
       "soniox-api-key",
       options.key,
     ]);
+    this.corrections.clear();
     this.socket = ws;
     this.paused = false;
     this.room = {
@@ -100,6 +102,8 @@ export class StandaloneSession {
             return;
           }
           for (const segment of normalizer.accept(data)) {
+            segment.speakerId =
+              this.corrections.get(segment.id) ?? segment.speakerId;
             const index = room.segments.findIndex((s) => s.id === segment.id);
             if (index < 0) room.segments.push(segment);
             else room.segments[index] = segment;
@@ -221,5 +225,50 @@ export class StandaloneSession {
       this.ended();
       this.publish();
     }
+  }
+
+  // Finish an empty stream so authentication errors arrive before reporting success.
+  static async testConnection(options: Start) {
+    return new Promise<void>((resolve, reject) => {
+      const fail = () =>
+        reject(
+          new Error(
+            "Soniox connection failed. Check your key, network and quota.",
+          ),
+        );
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket("wss://stt-rt.soniox.com/transcribe-websocket", [
+          "soniox-api-key",
+          options.key!,
+        ]);
+      } catch {
+        return fail();
+      }
+      const timeout = setTimeout(() => {
+        fail();
+        ws.close();
+      }, 10000);
+      ws.onopen = () => {
+        ws.send(JSON.stringify(configuration(options)));
+        ws.send("");
+      };
+      ws.onmessage = (e) => {
+        try {
+          const data = responseSchema.parse(JSON.parse(e.data));
+          if (data.error_code) fail();
+          else if (data.finished) resolve();
+          else return;
+        } catch {
+          fail();
+        }
+        ws.close();
+      };
+      ws.onerror = fail;
+      ws.onclose = () => {
+        clearTimeout(timeout);
+        fail();
+      };
+    });
   }
 }

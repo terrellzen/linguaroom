@@ -21,11 +21,13 @@ let paused = false;
 let capturing = false;
 let changingCapture = false;
 let testingMicrophone = false;
+let testingProvider = false;
 let startupController: AbortController | undefined;
 let startupTask: Promise<void> | undefined;
 let resettingMicrophone = false;
 let captureCommand = 0;
 let authenticated = false;
+let serverKey = false;
 const mic = new Microphone();
 const local = new StandaloneSession(
   (snapshot) => {
@@ -43,15 +45,176 @@ const local = new StandaloneSession(
   },
 );
 const app = document.querySelector<HTMLDivElement>("#app")!;
-app.innerHTML = `<header><a class="brand" href="/">◈ <span>LinguaRoom<small>A LITTLE CLOSER, IN EVERY LANGUAGE</small></span></a><div class="header-actions"><span class="pill">LIVE TRANSLATION</span><button id="theme" aria-label="Toggle theme">◐</button></div></header><main><section class="intro"><span class="eyebrow">ONE ROOM. MANY LANGUAGES.</span><h1>${viewer ? "A shared understanding." : "Every voice, understood."}</h1><p>Live translation for conversations that bring people together.</p></section><div id="notice" role="status" aria-live="polite"></div><section id="login" class="panel" ${viewer ? "hidden" : ""}><h2>Host access</h2><p>Enter the login code shown in the server console, or your configured host password.</p><label>Host login code<input id="password" type="password" autocomplete="current-password"></label><button id="sign-in" class="primary">Unlock host controls</button></section><div class="layout"><dialog id="controls" class="panel" aria-label="Meeting settings" hidden><div class="section-title"><h2>Meeting setup</h2><span class="dot"></span></div><label>Session name<input id="name" value="My meeting" maxlength="100"></label><label>Translate into<select id="target"></select></label><label>Microphone<select id="device"><option value="">Default microphone</option></select></label><button id="devices">Refresh microphones</button><label>Input level<meter id="meter" min="0" max="1" value="0"></meter></label><div class="button-row"><button id="start" class="primary">Start meeting</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button></div><details open><summary>Provider & privacy</summary><label>Soniox API key<input id="key" type="password" autocomplete="off" placeholder="Kept in memory for this session"></label><div class="button-row"><button id="clear-key">Clear key</button><button id="test">Test connection</button></div><label class="check"><input id="diarization" type="checkbox" checked>Identify speakers</label><label class="check"><input id="endpoint" type="checkbox" checked>Detect pauses</label><label class="check"><input id="save" type="checkbox">Save transcript on this server</label><p class="fine">Audio is sent to Soniox. No microphone audio is saved. Speaker separation is best effort; take turns speaking.</p></details><details><summary>Sharing & diagnostics</summary><p id="https-state"></p><label>Read-only viewer link<input id="share" readonly></label><div class="button-row"><button id="copy">Copy link</button><button id="rotate">Revoke links</button></div><pre id="diagnostics"></pre><button id="saved">Saved sessions</button><div id="saved-list"></div></details><button id="logout">Lock host controls</button></dialog><section class="panel captions-panel"><div class="section-title"><div><span class="eyebrow">LIVE CAPTIONS</span><h2 id="meeting-title">Ready when you are</h2></div><span id="state" class="pill">Idle</span></div><div class="caption-tools"><label class="check"><input id="original" type="checkbox" checked>Original speech</label><label class="check"><input id="labels" type="checkbox" checked>Speakers</label><button id="present">⛶ Present</button><label>Text size<input id="size" type="range" min="18" max="64" value="26"></label></div><div id="captions" aria-live="polite"><div class="empty"><span>◎</span><h3>The conversation starts here.</h3><p>${viewer ? "Waiting for the host to begin." : "Choose a language, connect your microphone, and start a meeting."}</p><div class="language-tags">Български · Deutsch · Español · 日本語 · English</div></div></div><footer id="exports" hidden><span>Transcript</span><a href="/api/export/json">JSON</a><a href="/api/export/txt">TXT</a><a href="/api/export/srt">SRT (original)</a><button id="clear">Clear</button></footer></section></div><p class="fine page-note">Private by default · One microphone · One shared translation stream</p></main>`;
+app.innerHTML = /* HTML */ `<header>
+    <a class="brand" href="/">◈ LinguaRoom</a>
+    <div class="header-actions">
+      <button id="theme" aria-label="Toggle theme">◐</button>
+    </div>
+  </header>
+  <main>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <section id="login" class="panel" ${viewer ? "hidden" : ""}>
+      <h2>Host access</h2>
+      <p>
+        Enter the login code shown in the server console, or your configured
+        host password.
+      </p>
+      <label
+        >Host login code<input
+          id="password"
+          type="password"
+          autocomplete="current-password" /></label
+      ><button id="sign-in" class="primary">Unlock host controls</button>
+    </section>
+    <dialog id="controls" class="panel" aria-label="Meeting settings" hidden>
+      <div class="section-title">
+        <h2>Meeting setup</h2>
+        <span class="dot"></span>
+      </div>
+      <label
+        >Session name<input
+          id="name"
+          value="My meeting"
+          maxlength="100" /></label
+      ><label>Translate into<select id="target"></select></label
+      ><label
+        >Microphone<select id="device">
+          <option value="">Default microphone</option>
+        </select></label
+      ><button id="devices">Refresh microphones</button
+      ><label
+        >Input level<meter id="meter" min="0" max="1" value="0"></meter
+      ></label>
+      <div class="button-row">
+        <button id="start" class="primary">Start meeting</button
+        ><button id="pause" disabled>Pause</button
+        ><button id="stop" disabled>Stop</button>
+      </div>
+      <details open>
+        <summary>Provider & privacy</summary>
+        <label
+          >Soniox API key<input
+            id="key"
+            type="password"
+            autocomplete="off"
+            placeholder="Kept in memory for this session"
+        /></label>
+        <div class="button-row">
+          <button id="clear-key">Clear key</button
+          ><button id="test">Test connection</button>
+        </div>
+        <label class="check"
+          ><input id="diarization" type="checkbox" checked />Identify
+          speakers</label
+        ><label class="check"
+          ><input id="endpoint" type="checkbox" checked />Detect pauses</label
+        ><label class="check"
+          ><input id="save" type="checkbox" />Save transcript on this
+          server</label
+        >
+        <p class="fine">
+          Audio is sent to Soniox. No microphone audio is saved. Speaker
+          separation is best effort; take turns speaking.
+        </p>
+      </details>
+      <details>
+        <summary>Sharing & diagnostics</summary>
+        <p id="https-state"></p>
+        <label>Read-only viewer link<input id="share" readonly /></label>
+        <div class="button-row">
+          <button id="copy">Copy link</button
+          ><button id="rotate">Revoke links</button>
+        </div>
+        <pre id="diagnostics"></pre>
+        <button id="saved">Saved sessions</button>
+        <div id="saved-list"></div>
+      </details>
+      <button id="logout">Lock host controls</button>
+    </dialog>
+    <section class="captions-panel">
+      <div class="headline">
+        <h2 id="meeting-title"></h2>
+        <strong id="language"></strong>
+      </div>
+      <nav aria-label="Caption view">
+        <button>Flow</button><button>Stage</button><button>Dual</button>
+      </nav>
+      <div id="orientation">
+        <button id="flip">Flip top pane</button
+        ><button id="swap">Swap sides</button>
+      </div>
+      <div id="screen">
+        <div id="flow">
+          <div
+            id="captions"
+            class="scroll"
+            aria-live="polite"
+            tabindex="0"
+          ></div>
+        </div>
+        <div id="stage" hidden></div>
+        <div id="dual" hidden></div>
+      </div>
+      <dialog id="preferences">
+        <form method="dialog"><button>Done</button></form>
+        <h2>Caption settings</h2>
+        <label class="check"
+          ><input id="original" type="checkbox" checked />Original speech</label
+        >
+        <label class="check"
+          ><input id="translation" type="checkbox" checked />Translation</label
+        >
+        <label class="check"
+          ><input id="labels" type="checkbox" checked />Speakers</label
+        >
+        <label
+          >Text size<input
+            id="size"
+            type="range"
+            min="18"
+            max="64"
+            value="26" /></label
+        ><button id="present">Present</button>
+      </dialog>
+      <dialog id="speaker">
+        <form method="dialog">
+          <h2>Correct speaker</h2>
+          <label
+            >Speaker ID for this caption<input
+              required
+              id="speaker-id" /></label
+          ><label>Speaker name<input required id="speaker-name" /></label
+          ><button value="cancel" formnovalidate>Cancel</button
+          ><button value="save" class="primary">Save</button>
+        </form>
+      </dialog>
+      <dialog id="downloads">
+        <form method="dialog"><button>Done</button></form>
+        <footer id="exports" hidden>
+          <span>Transcript</span><a href="/api/export/json">JSON</a
+          ><a href="/api/export/txt">TXT</a
+          ><a href="/api/export/srt">SRT (original)</a
+          ><button id="clear">Clear</button>
+        </footer>
+      </dialog>
+    </section>
+    <p class="page-note"></p>
+  </main>`;
 const setupToggle = document.createElement("button");
 setupToggle.id = "setup-toggle";
-setupToggle.textContent = "Settings";
+setupToggle.textContent = "Provider & privacy";
 setupToggle.setAttribute("aria-controls", "controls");
 setupToggle.setAttribute("aria-haspopup", "dialog");
 setupToggle.hidden = viewer;
 setupToggle.onclick = () => {
-  document.querySelector<HTMLDialogElement>("#controls")!.showModal();
+  if (settings.open) {
+    provider.open = true;
+    provider.scrollIntoView();
+    provider.querySelector("summary")!.focus();
+  } else {
+    settings.showModal();
+    settings.scrollTop = 0;
+  }
 };
 const settings = document.querySelector<HTMLDialogElement>("#controls")!;
 const closeSettings = document.createElement("button");
@@ -59,8 +222,9 @@ closeSettings.className = "close-settings";
 closeSettings.textContent = "Done";
 closeSettings.onclick = () => settings.close();
 settings.prepend(closeSettings);
+settings.onclose = () => panel.before(el("notice"));
 settings.addEventListener("click", (event) => {
-  if (event.target === settings) {
+  if (settings.matches(":modal") && event.target === settings) {
     const bounds = settings.getBoundingClientRect();
     if (
       event.clientX < bounds.left ||
@@ -81,12 +245,17 @@ restartMicrophone.hidden = true;
 transport
   .querySelector("#stop")!
   .insertAdjacentElement("beforebegin", restartMicrophone);
-const liveHint = document.createElement("span");
-liveHint.className = "transport-hint";
-liveHint.textContent = "Your voice. A world of understanding.";
-transport.prepend(liveHint);
-transport.hidden = viewer;
-document.querySelector(".captions-panel")!.append(transport);
+transport.insertAdjacentHTML(
+  "afterbegin",
+  `<div id="status"><span id="state"></span> <time id="elapsed"></time><meter id="level" min="0" max="1" aria-label="Microphone level"></meter></div><div class="caption-tools"><button id="prefs">Captions</button><button id="full">Fullscreen</button><button id="export">Export</button></div>`,
+);
+transport
+  .querySelector(".button-row")!
+  .insertAdjacentHTML(
+    "beforeend",
+    '<button class="primary" id="new">New meeting</button>',
+  );
+document.querySelector("main")!.append(transport);
 document.querySelector(".header-actions")!.prepend(setupToggle);
 const micTestPanel = document.createElement("details");
 micTestPanel.id = "microphone-test";
@@ -105,63 +274,205 @@ const micTest = microphoneTest(
 function el<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T;
 }
-const captionsViewport = el("captions");
-const scrollToBottom = document.createElement("button");
-scrollToBottom.id = "scroll-to-bottom";
-scrollToBottom.textContent = "↓ Scroll to bottom";
-scrollToBottom.setAttribute("aria-controls", "captions");
-scrollToBottom.hidden = true;
-el("captions").parentElement!.append(scrollToBottom);
-let followCaptions = true;
-const atCaptionBottom = () =>
-  captionsViewport.scrollHeight -
-    captionsViewport.clientHeight -
-    captionsViewport.scrollTop <=
-  2;
-function updateScrollButton() {
-  scrollToBottom.hidden = followCaptions || atCaptionBottom();
-  const panel = captionsViewport.parentElement!.getBoundingClientRect();
-  scrollToBottom.style.bottom = `${panel.bottom - captionsViewport.getBoundingClientRect().bottom + 8}px`;
-}
-captionsViewport.addEventListener(
-  "scroll",
-  () => {
-    followCaptions = atCaptionBottom();
-    updateScrollButton();
-  },
-  { passive: true },
+const provider = el("key").closest("details")!;
+el("target").parentElement!.insertAdjacentHTML(
+  "afterend",
+  "<small>Spoken languages detected automatically</small>",
 );
-scrollToBottom.onclick = () => {
-  followCaptions = true;
-  captionsViewport.scrollTop = captionsViewport.scrollHeight;
-  updateScrollButton();
-};
-new ResizeObserver(() => {
-  if (followCaptions)
-    captionsViewport.scrollTop = captionsViewport.scrollHeight;
-  updateScrollButton();
-}).observe(captionsViewport);
-function preserveCaptionPosition() {
-  const following = followCaptions;
-  const top = captionsViewport.getBoundingClientRect().top;
-  const anchor = following
-    ? undefined
-    : Array.from(
-        captionsViewport.querySelectorAll<HTMLElement>("[data-segment]"),
-      ).find((row) => !row.hidden && row.getBoundingClientRect().bottom > top);
-  const offset = anchor ? anchor.getBoundingClientRect().top - top : 0;
-  return () => {
-    if (following) captionsViewport.scrollTop = captionsViewport.scrollHeight;
-    else if (anchor?.isConnected) {
-      const movement =
-        anchor.getBoundingClientRect().top -
-        captionsViewport.getBoundingClientRect().top -
-        offset;
-      if (Math.abs(movement) > 0.5) captionsViewport.scrollTop += movement;
-    } else if (anchor) captionsViewport.scrollTop = 0;
-    if (atCaptionBottom()) followCaptions = true;
-    updateScrollButton();
+provider
+  .querySelector("summary")!
+  .insertAdjacentHTML(
+    "afterend",
+    "<small>Session settings apply at the next start.</small>",
+  );
+const panel = document.querySelector<HTMLElement>(".captions-panel")!;
+const followers: Array<() => void> = [];
+function scrollArea(area: HTMLElement) {
+  const jump = document.createElement("button");
+  jump.id = area.id === "captions" ? "scroll-to-bottom" : area.id + "-live";
+  jump.className = "jump";
+  jump.textContent = "↓ Scroll to bottom";
+  jump.hidden = true;
+  area.after(jump);
+  let live = true;
+  const follow = () => {
+    if (!area.clientHeight) {
+      jump.hidden = true;
+      return;
+    }
+    if (live) area.scrollTop = area.scrollHeight;
+    jump.hidden =
+      live || area.scrollHeight - area.clientHeight - area.scrollTop <= 2;
   };
+  area.onscroll = () => {
+    if (area.clientHeight) {
+      live = area.scrollHeight - area.clientHeight - area.scrollTop <= 2;
+      jump.hidden = live;
+    }
+  };
+  jump.onclick = () => {
+    live = true;
+    follow();
+    area.focus();
+  };
+  new ResizeObserver(follow).observe(area);
+  followers.push(follow);
+}
+scrollArea(el("captions"));
+for (const channel of ["original", "translation"]) {
+  el("dual").insertAdjacentHTML(
+    "beforeend",
+    `<section id="pane-${channel}"><h3></h3><div class="scroll" tabindex="0" aria-live="polite" id="dual${channel}"></div></section>`,
+  );
+  scrollArea(el("dual" + channel));
+  el("stage").insertAdjacentHTML(
+    "beforeend",
+    `<div id="stage${channel}" aria-live="polite"></div>`,
+  );
+}
+el("stage").className = "scroll";
+el("stage").tabIndex = 0;
+scrollArea(el("stage"));
+let view = "flow",
+  flipped = false,
+  swapped = false,
+  full = false,
+  dismissed = "",
+  endedAt = 0,
+  current = "";
+const tabs = document.querySelectorAll<HTMLButtonElement>("nav button");
+tabs.forEach(
+  (button) =>
+    (button.onclick = () => {
+      view = button.textContent!.toLowerCase();
+      render();
+    }),
+);
+el("flip").onclick = () => {
+  flipped = !flipped;
+  render();
+};
+el("swap").onclick = () => {
+  swapped = !swapped;
+  render();
+};
+el("prefs").onclick = () => el<HTMLDialogElement>("preferences").showModal();
+el("export").onclick = () => el<HTMLDialogElement>("downloads").showModal();
+function toggleFull() {
+  full = !full;
+  app.classList.toggle("full", full);
+  el("full").textContent = full ? "Exit fullscreen" : "Fullscreen";
+  if (full) {
+    // Keep the viewport layout when the browser rejects native fullscreen.
+    void document.documentElement.requestFullscreen?.().catch(() => {});
+  } else {
+    document.body.classList.remove("presentation");
+    if (document.fullscreenElement)
+      void document.exitFullscreen().catch(() => {});
+    el("full").focus();
+  }
+}
+el("full").onclick = toggleFull;
+document.addEventListener("fullscreenchange", () => {
+  if (full && !document.fullscreenElement) toggleFull();
+});
+document.addEventListener("keydown", (e) => {
+  if (full && e.key === "Escape" && !document.querySelector("dialog:modal"))
+    toggleFull();
+});
+function clock() {
+  const seconds = room
+    ? Math.max(
+        0,
+        Math.floor(
+          ((endedAt || Date.now()) - Date.parse(room.startedAt)) / 1000,
+        ),
+      )
+    : 0;
+  el("elapsed").textContent =
+    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+setInterval(clock, 1000);
+if (!viewer) el("downloads").onclose = () => panel.before(el("notice"));
+if (!viewer)
+  el("new").onclick = () => {
+    provider.open = !value("key") && !serverKey;
+    dismissed = room?.id ?? "";
+    room = null;
+    local.room = null;
+    document.querySelectorAll("[data-segment]").forEach((row) => row.remove());
+    el<HTMLInputElement>("target").value = "en";
+    el<HTMLInputElement>("name").value = "My meeting";
+    notice("");
+    render();
+    el("target").focus();
+  };
+function layout() {
+  const starting = !!startupController || resettingMicrophone;
+  const ended = room?.state === "ended" && !starting;
+  const meeting = viewer || !!room || starting;
+  if (current !== (room?.id ?? "")) {
+    current = room?.id ?? "";
+    view = "flow";
+    swapped = flipped = false;
+    endedAt = 0;
+  }
+  if (ended) {
+    endedAt ||= Date.now();
+    if (full) toggleFull();
+  }
+  clock();
+  el("level").hidden = !capturing || paused;
+  if (capturing && paused) el("state").textContent = "Paused";
+  app.classList.toggle("meeting", meeting);
+  panel.hidden = !meeting;
+  transport.hidden = !viewer && !authenticated;
+  setupToggle.hidden = !authenticated;
+  el("prefs").hidden = el("full").hidden = !meeting || starting;
+  el("export").hidden = viewer || !room || starting;
+  if (!viewer) {
+    if (!meeting && authenticated && !settings.open) {
+      settings.show();
+      provider.open = !value("key") && !serverKey;
+    }
+    if (meeting && settings.open && !settings.matches(":modal"))
+      settings.close();
+    closeSettings.hidden = !meeting;
+    setupToggle.textContent = meeting ? "Options" : "Provider & privacy";
+    el("start").hidden = starting || capturing || ended;
+    el("pause").hidden = !capturing || starting;
+    el("stop").hidden = !meeting || ended;
+    el("new").hidden = !ended;
+    el<HTMLSelectElement>("target").disabled = meeting;
+    if (room) el<HTMLSelectElement>("target").value = room.target;
+    el<HTMLButtonElement>("test").disabled =
+      starting || capturing || testingProvider;
+    el<HTMLButtonElement>("clear").disabled = !ended;
+    settings.querySelector("h2")!.textContent = meeting
+      ? "Meeting options"
+      : "Meeting setup";
+  }
+  const target = names.of(room?.target ?? "en")!;
+  el("language").textContent = "→ " + target;
+  el("pane-original").querySelector("h3")!.textContent = "Originals";
+  el("pane-translation").querySelector("h3")!.textContent = target;
+  tabs.forEach((button) =>
+    button.setAttribute(
+      "aria-pressed",
+      String(button.textContent!.toLowerCase() === view),
+    ),
+  );
+  for (const mode of ["flow", "dual", "stage"]) el(mode).hidden = mode !== view;
+  app.dataset.view = view;
+  const both = checked("original") && checked("translation");
+  el("orientation").hidden = view !== "dual" || !both;
+  el("flip").textContent = flipped ? "Unflip" : "Flip top pane";
+  el("dual").classList.toggle("flipped", both && flipped);
+  for (const channel of ["original", "translation"]) {
+    const pane = el("pane-" + channel);
+    pane.hidden = el("stage" + channel).hidden = !checked(channel);
+    pane.classList.toggle("first", (channel === "translation") === swapped);
+  }
 }
 function value(id: string) {
   return el<HTMLInputElement>(id).value;
@@ -186,7 +497,16 @@ function renderDiagnostics() {
   );
 }
 function notice(message: string) {
+  if (!viewer && value("key") && message.includes(value("key")))
+    message = "Provider error. Check your key.";
+  if (settings.matches(":modal")) settings.prepend(el("notice"));
+  else if (el<HTMLDialogElement>("downloads")?.open)
+    el("downloads").prepend(el("notice"));
   el("notice").textContent = message;
+  el("notice").classList.toggle(
+    "routine",
+    message.startsWith("Meeting live.") || message === "Capture resumed.",
+  );
   renderDiagnostics();
 }
 async function api(
@@ -201,7 +521,11 @@ async function api(
       return {};
     }
     if (path === "clear") {
-      if (room) room.segments = [];
+      if (room) {
+        room.segments = [];
+        room.speakers = {};
+        local.corrections.clear();
+      }
       render();
       return {};
     }
@@ -210,7 +534,10 @@ async function api(
       if (room) {
         room.speakers[data.id] = data.name;
         const s = room.segments.find((s) => s.id === data.segmentId);
-        if (s) s.speakerId = data.id;
+        if (s) {
+          s.speakerId = data.id;
+          local.corrections.set(s.id, data.id);
+        }
       }
       render();
       return {};
@@ -273,6 +600,7 @@ function render() {
       capturing ||
       changingCapture ||
       testingMicrophone ||
+      testingProvider ||
       !!startupController ||
       resettingMicrophone;
     el("start").textContent =
@@ -298,26 +626,59 @@ function render() {
     el<HTMLButtonElement>("pause").disabled = !capturing;
   }
   renderDiagnostics();
+  layout();
   if (!room) return;
-  const container = el("captions");
-  const finishScroll = preserveCaptionPosition();
-  if (room.segments.length) container.querySelector(".empty")?.remove();
-  const visible = room.segments.slice(-300);
+  const rows = room.segments.slice(-300);
+  if (view === "flow") draw(el("captions"), rows);
+  else
+    for (const channel of ["original", "translation"] as const) {
+      const parts = rows.filter((s) => s.channel === channel);
+      draw(
+        el(view + channel),
+        view === "stage"
+          ? parts.filter((s) => s.original || s.translated).slice(-1)
+          : parts,
+      );
+    }
+  for (const follow of followers) follow();
+}
+function draw(container: HTMLElement, visible: Snapshot["segments"]) {
+  if (!room) return;
+  // Preserve the first readable row when a provider revises earlier text.
+  const existing = new Map(
+    Array.from(container.children, (n) => [
+      (n as HTMLElement).dataset.segment,
+      n as HTMLElement,
+    ]),
+  );
+  const area = container.closest<HTMLElement>(".scroll")!;
+  const bounds = area.getBoundingClientRect();
+  const rotated = area.closest(".flipped .first") !== null;
+  const anchor =
+    area.scrollHeight - area.scrollTop - area.clientHeight > 2
+      ? Array.from(existing.values()).find(
+          (n) =>
+            !n.hidden &&
+            (rotated
+              ? n.getBoundingClientRect().top < bounds.bottom
+              : n.getBoundingClientRect().bottom > bounds.top),
+        )
+      : undefined;
+  const offset = anchor?.getBoundingClientRect().top ?? 0;
+
   const keep = new Set(visible.map((s) => s.id));
   container.querySelectorAll<HTMLElement>("[data-segment]").forEach((row) => {
     if (!keep.has(row.dataset.segment!)) row.remove();
   });
   for (const s of visible) {
-    let row = Array.from(container.children).find(
-      (n) => (n as HTMLElement).dataset.segment === s.id,
-    ) as HTMLElement | undefined;
+    let row = existing.get(s.id);
     if (!row) {
       row = document.createElement("article");
       row.dataset.segment = s.id;
       container.append(row);
     }
     row.className = `caption ${s.final ? "final" : "partial"} ${s.channel}`;
-    row.hidden = s.channel === "original" && !checked("original");
+    row.hidden = !checked(s.channel);
     row.hidden = row.hidden || (!s.original && !s.translated);
     const signature = JSON.stringify([
       s,
@@ -337,20 +698,27 @@ function render() {
       label.disabled = viewer;
       label.title = "Rename speaker or correct speaker ID";
       label.onclick = () => {
-        const id = prompt(
-          "Speaker ID (change to correct this caption)",
-          s.speakerId ?? "1",
-        );
-        if (!id) return;
-        const name = prompt(
-          "Speaker name",
-          room?.speakers[id] ?? `Speaker ${id}`,
-        );
-        if (name)
-          void api("speaker", { id, name, segmentId: s.id }).catch((e) =>
-            notice(e.message),
-          );
+        const dialog = el<HTMLDialogElement>("speaker");
+        el<HTMLInputElement>("speaker-id").value = s.speakerId ?? "1";
+        el<HTMLInputElement>("speaker-name").value = label.textContent!;
+        dialog.returnValue = "";
+        dialog.onclose = () => {
+          if (dialog.returnValue === "save")
+            void api("speaker", {
+              id: value("speaker-id"),
+              name: value("speaker-name"),
+              segmentId: s.id,
+            }).catch((e) => notice(e.message));
+        };
+        dialog.showModal();
       };
+      label.dataset.initials = label.textContent
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((word) => word[0])
+        .join("")
+        .toUpperCase();
       meta.append(label);
     }
     const language = document.createElement("span");
@@ -358,9 +726,12 @@ function render() {
     meta.append(language);
     const text = document.createElement("p");
     text.textContent = s.translated || s.original;
+    text.dir = "auto";
     row.append(meta, text);
   }
-  finishScroll();
+  if (anchor?.isConnected)
+    area.scrollTop +=
+      (rotated ? -1 : 1) * (anchor.getBoundingClientRect().top - offset);
 }
 function connect() {
   if (standalone) return;
@@ -376,6 +747,7 @@ function connect() {
   socket.onmessage = (e) => {
     const data = JSON.parse(e.data);
     if (data.type === "snapshot") {
+      if (data.room?.id === dismissed && data.room?.state === "ended") return;
       room = data.room;
       render();
       return;
@@ -423,10 +795,16 @@ async function devices() {
     throw new Error("Microphone devices require trusted HTTPS or localhost");
   const list = await navigator.mediaDevices.enumerateDevices();
   const select = el<HTMLSelectElement>("device");
+  const previous = select.value;
   select.replaceChildren(new Option("Default microphone", ""));
   for (const d of list.filter((d) => d.kind === "audioinput"))
     select.add(
-      new Option(d.label || `Microphone ${select.length}`, d.deviceId),
+      new Option(
+        d.label || `Microphone ${select.length}`,
+        d.deviceId,
+        false,
+        d.deviceId === previous,
+      ),
     );
 }
 async function status() {
@@ -437,19 +815,20 @@ async function status() {
   }
   const data = await api("status");
   room = data.room;
+  if (room?.id === dismissed && room?.state === "ended") room = null;
   if (room)
     Object.assign(room.metrics, data.metrics, {
       microphoneFrameMs: 100,
       browserQueueBytes: socket?.bufferedAmount ?? 0,
       webSocketState: socket?.readyState ?? 3,
     });
-  el("share").setAttribute(
-    "value",
-    data.viewerUrl ? new URL(data.viewerUrl, location.origin).href : "",
-  );
+  el<HTMLInputElement>("share").value = data.viewerUrl
+    ? new URL(data.viewerUrl, location.origin).href
+    : "";
   el("https-state").textContent = window.isSecureContext
     ? "Browser secure context available."
     : "Insecure browser context: use localhost or trusted HTTPS.";
+  serverKey = !!data.environmentKey;
   if (data.environmentKey)
     el<HTMLInputElement>("key").placeholder =
       "Server environment key configured";
@@ -481,8 +860,13 @@ function startMeeting(): Promise<void> | void {
     resettingMicrophone
   )
     return;
-  if (standalone && !value("key")) {
-    settings.showModal();
+  if (
+    !value("key") &&
+    (standalone || !serverKey) &&
+    room?.state !== "connected"
+  ) {
+    provider.open = true;
+    if (!settings.open) settings.showModal();
     notice("Add your Soniox API key in Settings to begin.");
     el<HTMLInputElement>("key").focus();
     return;
@@ -506,7 +890,9 @@ function startMeeting(): Promise<void> | void {
       await mic.start(
         value("device"),
         (pcm, level) => {
-          el<HTMLMeterElement>("meter").value = Math.min(1, level * 5);
+          el<HTMLMeterElement>("level").value = el<HTMLMeterElement>(
+            "meter",
+          ).value = Math.min(1, level * 5);
           if (!capturing || paused) return;
           if (standalone) {
             local.audio(pcm);
@@ -604,6 +990,7 @@ action("pause", async () => {
   if (paused) await mic.pause();
   else await mic.resume();
   if (standalone) local.setPaused(paused);
+  render();
   el("pause").textContent = paused ? "Resume" : "Pause";
   notice(
     paused
@@ -622,7 +1009,11 @@ action("stop", async () => {
     render();
     return;
   }
-  if (changingCapture) return;
+  if (
+    changingCapture ||
+    !confirm("End meeting? You can export the transcript afterwards.")
+  )
+    return;
   changingCapture = true;
   render();
   try {
@@ -646,20 +1037,38 @@ action("stop", async () => {
 action("clear-key", () => {
   el<HTMLInputElement>("key").value = "";
   if (standalone) {
-    localStorage.removeItem("linguaroom.soniox-key");
     el<HTMLInputElement>("remember-key").checked = false;
+    try {
+      localStorage.removeItem("linguaroom.soniox-key");
+    } catch {
+      notice(
+        "Input cleared. Browser storage unavailable. Clear saved site data on this device.",
+      );
+      return;
+    }
   }
   notice(
     "Key input cleared. An active provider connection retains its authentication until stopped.",
   );
 });
 action("test", async () => {
-  if (standalone) {
-    notice("Start a meeting to verify your key with Soniox.");
-    return;
+  testingProvider = true;
+  render();
+  try {
+    if (standalone) {
+      const optionsToTest = startSchema.parse(options());
+      if (!optionsToTest.key) throw new Error("Enter a Soniox API key.");
+      notice("Testing Soniox…");
+      await StandaloneSession.testConnection(optionsToTest);
+      notice("Soniox connection verified.");
+      return;
+    }
+    const data = await api("key/test", options());
+    notice(data.message);
+  } finally {
+    testingProvider = false;
+    render();
   }
-  const data = await api("key/test", options());
-  notice(data.message);
 });
 action("devices", devices);
 action("copy", async () => {
@@ -675,6 +1084,7 @@ action("rotate", async () => {
   notice("Previous viewer links revoked.");
 });
 action("clear", async () => {
+  if (!confirm("Clear the current transcript?")) return;
   await api("clear", {});
   await status();
 });
@@ -694,6 +1104,7 @@ action("saved", async () => {
     const row = document.createElement("div");
     const link = document.createElement("a");
     link.href = `/api/saved/${id}`;
+    link.download = file;
     link.textContent = id;
     const button = document.createElement("button");
     button.textContent = "Delete";
@@ -708,20 +1119,28 @@ action("saved", async () => {
   }
 });
 action("theme", () => {
-  document.documentElement.classList.toggle("light");
+  document.documentElement.classList.toggle(
+    view === "stage" ? "lightStage" : "dark",
+  );
 });
-action("present", async () => {
+action("present", () => {
+  el<HTMLDialogElement>("preferences").close();
   document.body.classList.toggle("presentation");
-  if (document.body.classList.contains("presentation"))
-    await document.documentElement.requestFullscreen?.().catch(() => {});
-  else if (document.fullscreenElement) await document.exitFullscreen();
+  if (!full) toggleFull();
 });
 el<HTMLInputElement>("size").oninput = () =>
   document.documentElement.style.setProperty(
     "--caption-size",
     `${value("size")}px`,
   );
-el("original").onchange = render;
+for (const channel of ["original", "translation"])
+  el(channel).onchange = () => {
+    if (!checked("original") && !checked("translation"))
+      el<HTMLInputElement>(
+        channel === "original" ? "translation" : "original",
+      ).checked = true;
+    render();
+  };
 el("labels").onchange = render;
 window.addEventListener("pagehide", () => {
   micTest.stop();
@@ -738,8 +1157,11 @@ document.addEventListener("visibilitychange", () => {
 });
 if (viewer) {
   document.body.classList.add("viewer");
-  el("controls").hidden = true;
-  el("login").hidden = true;
+  settings.remove();
+  el("downloads").remove();
+  el("login").remove();
+  setupToggle.remove();
+  transport.querySelector(".button-row")!.remove();
   el<HTMLInputElement>("original").checked = false;
   if (!viewerToken)
     notice(
@@ -758,7 +1180,7 @@ if (viewer) {
   audioDiagnostics.append(el("diagnostics"));
   settings.append(audioDiagnostics);
   el("share").closest("details")!.remove();
-  el("test").hidden = true;
+
   el<HTMLInputElement>("key").placeholder = "Your personal Soniox API key";
   const remember = document.createElement("label");
   remember.className = "check";
@@ -848,4 +1270,4 @@ if (!viewer && !standalone)
     if (authenticated) void status().catch(() => {});
   }, 5000);
 
-renderDiagnostics();
+render();
