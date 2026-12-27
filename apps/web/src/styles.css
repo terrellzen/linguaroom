@@ -47,10 +47,10 @@ dialog:not([open]),
   color-scheme: dark;
   --bg: #14171e;
   --ink: white;
-  --soft: #282d38;
+  --soft: #272c36;
   --accent: #c6f58a;
   --line: #393e49;
-  --faint: #bcc4cd;
+  --faint: #adb4c1;
   --on: #14171e;
 }
 .dark #app[data-view="dual"] {
@@ -395,7 +395,7 @@ nav button {
 }
 .original p {
   color: var(--faint);
-  font-size: calc(var(--caption-size) * 0.78);
+  font-size: calc(var(--text) * 0.82);
   font-weight: 400;
 }
 .partial p {
@@ -603,10 +603,6 @@ nav button {
     display: grid;
     grid-template-columns: 1fr 1fr;
   }
-  .meeting #full {
-    grid-column: 1/3;
-    grid-row: 1;
-  }
   .meeting .transport button {
     font-size: 12px;
   }
@@ -657,4 +653,667 @@ nav button {
 .scroll {
   overflow-anchor: none;
   position: relative;
+}
+
+/* Meeting surfaces and shared controls */
+.brand {
+  gap: 8px;
+  color: inherit;
+  font-weight: 750;
+  letter-spacing: -0.8px;
+}
+#app.meeting {
+  --text: calc(var(--caption-size) * 18 / 26);
+  --card: var(--bg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+}
+:root:not(.dark) #app.meeting[data-view="dual"] {
+  --bg: #faf9ff;
+  --card: white;
+  --ink: #241e3d;
+  --soft: #ede9fc;
+  --line: #e3dff2;
+  --faint: #69647f;
+}
+:root:not(.dark) #app.meeting[data-view="flow"] {
+  --ink: #132330;
+  --soft: #edf3f4;
+  --faint: #5c6a77;
+}
+.meeting nav {
+  gap: 0;
+  background: #dce1e8;
+  color: #15212e;
+  padding: 3px;
+  border-radius: 16px;
+}
+.meeting nav button {
+  font-size: 14px;
+  font-weight: 600;
+}
+.meeting nav [aria-pressed="true"] {
+  background: white;
+  color: inherit;
+  box-shadow: 0 1px 4px #22334419;
+}
+.meeting #setup-toggle {
+  background: var(--soft);
+  border: 0;
+  border-radius: 50%;
+  letter-spacing: 2px;
+  order: 1;
+  width: 44px;
+  height: 44px;
+}
+#language,
+#orientation button {
+  background: var(--soft);
+  border: 0;
+  border-radius: 14px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+#language {
+  color: inherit;
+  padding: 8px;
+  white-space: pre-wrap;
+}
+#orientation button {
+  flex: 1;
+  color: var(--accent);
+}
+#flip:before {
+  content: "↻  ";
+}
+#swap:before {
+  content: "⇅  ";
+}
+#orientation:has(#swap:not([hidden])) #flip {
+  background: var(--accent);
+  color: var(--on);
+}
+#menu,
+#people {
+  width: min(100vw, 540px);
+  max-width: 100vw;
+  background: var(--bg);
+  border: none;
+  border-radius: 24px 24px 0 0;
+}
+#menu::backdrop {
+  background: #18173566;
+}
+#menu h2,
+#people h2 {
+  line-height: 44px;
+  font-size: 22px;
+  letter-spacing: -0.6px;
+}
+#menu button,
+#people-list button {
+  background: var(--soft);
+  border: none;
+}
+#menu form button {
+  border-radius: 50%;
+  font-size: 22px;
+  padding: 0;
+}
+#menu > button,
+#people-list button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 10px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+#menu p {
+  margin-top: 16px;
+  color: var(--faint);
+}
+#status {
+  order: -1;
+  font-weight: 400;
+  color: var(--faint);
+}
+#elapsed:before {
+  content: "·  ";
+}
+.paused #state:before {
+  background: #efa526;
+}
+.caption-meta {
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.caption-meta button {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.caption-meta button:before {
+  background: #c4f0e5;
+  color: #125b53;
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+}
+.caption-meta span {
+  color: var(--accent);
+  background: var(--soft);
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+#pane-original .caption-meta span {
+  background: var(--card);
+}
+.caption p {
+  line-height: 1.38;
+  font-weight: 400;
+  font-size: var(--text);
+  letter-spacing: -0.3px;
+}
+.original p,
+#dual .original p {
+  font-size: calc(var(--text) * 0.82);
+}
+#flow .caption.continuation {
+  border: none;
+  padding-top: 0;
+}
+.continuation .caption-meta,
+.caption-meta:empty {
+  display: none;
+}
+#stage {
+  display: flex;
+  flex-direction: column;
+  padding: 0 10px;
+}
+#stage > div {
+  flex: none;
+}
+#stage:before,
+#stage:after {
+  content: "";
+  margin: auto;
+}
+#stage .caption {
+  padding: 8px 0;
+}
+#stage .translation p {
+  color: var(--ink);
+  font-size: calc(var(--text) * 1.8);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+#stage .original p {
+  font-size: var(--text);
+}
+#stage .caption-meta button {
+  color: var(--accent);
+}
+#dual #pane-translation {
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+#dual section {
+  border: 1px solid transparent;
+}
+#dual h3 {
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 1px;
+  padding: 8px 13px 4px;
+}
+#dual .scroll {
+  padding: 0 13px 10px;
+}
+#dual {
+  gap: 10px;
+}
+#full,
+#prefs {
+  background: var(--soft);
+  border: none;
+  font-size: 18px;
+}
+#full {
+  display: grid;
+  place-items: center;
+}
+#pause:before {
+  content: "Ⅱ";
+  font-weight: 900;
+  margin-right: 9px;
+}
+.paused #pause:before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 14px;
+  vertical-align: -1px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+#stop {
+  background: #ffe8eb;
+  color: #b91f39;
+}
+:root:not(.lightStage) [data-view="stage"] #stop {
+  background: #39232d;
+  color: #ff8897;
+}
+#app.full #language {
+  display: none;
+}
+@media (orientation: portrait) {
+  #app.meeting {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    padding-bottom: 0;
+    background: #e9ecf1;
+  }
+  .meeting header {
+    padding: 0 15px;
+    color: #172534;
+    height: 48px;
+  }
+  .meeting #theme {
+    display: grid;
+    place-items: center;
+    background: none;
+    border: none;
+    font-size: 19px;
+  }
+  .meeting main {
+    background: var(--bg);
+    border-radius: 24px 24px 0 0;
+    padding: 0 14px max(18px, env(safe-area-inset-bottom));
+    position: relative;
+    margin-top: 60px;
+  }
+  .meeting nav {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: -60px;
+  }
+  .meeting .headline {
+    padding: 10px 1px 10px 5px;
+    min-height: 62px;
+  }
+  .headline h2 {
+    font-size: 17px;
+    letter-spacing: -0.6px;
+  }
+  #meeting-info #status {
+    max-width: none;
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  #meeting-info #elapsed {
+    display: inline;
+  }
+  #meeting-info #state:before {
+    height: 7px;
+    width: 7px;
+  }
+  #language {
+    min-height: 38px;
+    display: grid;
+    place-items: center;
+  }
+  #language,
+  #orientation {
+    margin: 0 5px;
+  }
+  #screen {
+    margin: 14px 0 6px;
+  }
+  #captions {
+    padding: 0 6px;
+  }
+  #flow .caption {
+    padding: 0 0 8px;
+  }
+  #flow .caption + .caption:not(.continuation) {
+    padding-top: 8px;
+  }
+  .meeting .transport {
+    padding: 0 3px;
+    gap: 10px;
+    flex-wrap: nowrap;
+    border: none;
+  }
+  .meeting .transport .button-row,
+  .meeting .caption-tools {
+    display: contents;
+  }
+  .meeting .transport :is(#stop, #full, #prefs) {
+    height: 54px;
+    flex: 0 0 54px;
+    border-radius: 16px;
+    font-weight: 600;
+  }
+  .meeting .transport :is(#pause, #start, #new, #restart-microphone) {
+    min-height: 54px;
+    flex: 1;
+    border-radius: 16px;
+  }
+  .meeting .transport #stop {
+    font-size: 0;
+  }
+  #stop:before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    background: currentColor;
+    border-radius: 1px;
+  }
+  .meeting #level {
+    position: absolute;
+    clip-path: inset(100%);
+    width: 1px;
+    height: 1px;
+  }
+  .meeting.recording:not(.full) #levels {
+    flex: none;
+    display: flex;
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    margin-bottom: 6px;
+  }
+  #levels i {
+    height: 3px;
+    background: var(--accent);
+    border-radius: 4px;
+    width: 3px;
+  }
+  .paused #levels i {
+    height: 3px !important;
+  }
+  .meeting.full main {
+    margin: 0;
+    border-radius: 0;
+    padding-top: 6px;
+  }
+  .meeting.full .transport {
+    flex-wrap: wrap;
+  }
+  .full #status {
+    flex-basis: 100%;
+    max-width: none;
+    text-align: center;
+  }
+  .full #elapsed {
+    display: inline;
+  }
+  @media (max-width: 360px) {
+    .meeting .transport {
+      gap: 6px;
+      padding: 0;
+    }
+    .meeting .transport :is(#stop, #full, #prefs) {
+      flex-basis: 44px;
+      height: 48px;
+    }
+    .meeting #pause {
+      font-size: 14px;
+    }
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #language {
+    display: none;
+  }
+  .meeting nav {
+    padding: 0;
+  }
+  #dual h3 {
+    padding: 2px 10px;
+  }
+  .meeting header {
+    z-index: 1;
+  }
+}
+
+/* The setup card scrolls independently of its primary action. */
+#levels,
+.meeting .greetings,
+.meeting .intro {
+  display: none;
+}
+#app:not(.meeting) {
+  background: #5d6778;
+  padding-inline: max(14px, env(safe-area-inset-left))
+    max(14px, env(safe-area-inset-right));
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  font-family: Arial, sans-serif;
+}
+#app:not(.meeting) header {
+  color: white;
+  width: min(100%, 410px);
+  margin: 0 auto;
+  flex-shrink: 0;
+}
+#app:not(.meeting) header button {
+  color: white;
+  background: transparent;
+  border: 0;
+  font-size: 13px;
+  padding: 2px;
+}
+#app:not(.meeting) main {
+  background: var(--bg);
+  border-radius: 26px;
+  max-width: 410px;
+  box-shadow: 0 20px 80px #08132540;
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+#app:not(.meeting) #controls {
+  padding: 24px 24px 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+#app:not(.meeting) #controls h2 {
+  letter-spacing: -1px;
+  font-size: 26px;
+  margin: 16px 0 4px;
+}
+.intro {
+  font-size: 15px;
+  color: var(--faint);
+  margin-bottom: 20px;
+}
+.greetings {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  flex-wrap: wrap;
+  background: #e7f5ef;
+  padding: 16px 0;
+  border-radius: 17px;
+}
+.greetings span {
+  font-size: 15px;
+  line-height: 1.2;
+  font-weight: bold;
+  background: white;
+  color: #00665c;
+  padding: 10px;
+  border-radius: 14px 14px 14px 3px;
+  box-shadow: 0 3px 4px #13382f0a;
+}
+.greetings span:nth-child(2) {
+  color: #6843a5;
+  transform: translateY(5px);
+}
+.greetings span:last-child {
+  color: #994511;
+}
+#controls:not(:modal) > label {
+  margin: 16px auto;
+  gap: 7px;
+}
+#controls:not(:modal) > label :is(select, input) {
+  padding: 11px;
+  border: 1px solid #b8c6ce;
+  border-radius: 13px;
+}
+#controls:not(:modal) details {
+  margin-top: 0;
+}
+#controls:not(:modal) summary {
+  font-size: 14px;
+  color: inherit;
+  padding: 14px 0;
+}
+#controls:not(:modal) details[open] {
+  padding-bottom: 10px;
+}
+#app:not(.meeting) .transport {
+  padding: 10px 24px 20px;
+  border: none;
+  flex: none;
+}
+#start {
+  background: #006f65;
+  color: white;
+  border-radius: 15px;
+}
+#app:not(.meeting) #notice:not(:empty) {
+  margin: 8px 12px 0;
+  flex-shrink: 0;
+}
+#app:not(.meeting) #login {
+  margin: 0;
+  padding: 24px;
+}
+#app:not(.meeting) #sign-in {
+  margin-top: 12px;
+  width: 100%;
+}
+@media (max-width: 370px) {
+  #app:not(.meeting) .brand {
+    font-size: 16px;
+  }
+  #app:not(.meeting) #controls {
+    padding: 16px 14px 4px;
+  }
+  .greetings span {
+    font-size: 13px;
+    padding: 8px;
+  }
+}
+@media (max-height: 450px) {
+  #app:not(.meeting) main {
+    max-width: 600px;
+  }
+  #app:not(.meeting) .transport {
+    padding-block: 4px;
+  }
+}
+.meeting.ended #end-export {
+  flex: 1;
+  min-height: 52px;
+  color: var(--accent);
+  background: var(--soft);
+  border: 0;
+}
+.meeting.ended:not(.full) #full {
+  display: none;
+}
+@media (orientation: portrait) {
+  #app.full #stage .translation p {
+    font-size: clamp(30px, calc(var(--text) * 2.2), 62px);
+  }
+  #dual section {
+    border-radius: 18px;
+  }
+  #dual h3 {
+    padding: 9px 14px;
+  }
+  #dual .scroll {
+    padding-inline: 14px;
+  }
+  #screen:has(#dual:not([hidden])) {
+    margin-bottom: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #app.meeting.facing:not(.full) {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .facing:not(.full) header {
+    right: auto;
+    margin: 0;
+    top: calc(58px + env(safe-area-inset-top));
+    left: env(safe-area-inset-left);
+    width: 78px;
+    justify-content: center;
+  }
+  .facing:not(.full) .header-actions {
+    flex-direction: column-reverse;
+    gap: 0;
+  }
+  .facing:not(.full) .captions-panel {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+  .facing:not(.full) nav {
+    grid-column: 1/-1;
+    justify-self: center;
+    width: min(420px, 95%);
+  }
+  .facing:not(.full) #orientation {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    margin: 104px 3px 0;
+    flex-direction: column;
+  }
+  .facing:not(.full) #orientation button {
+    width: 100%;
+    padding: 4px;
+    font-size: 13px;
+  }
+  .facing:not(.full) #screen {
+    grid-area: 2/2;
+  }
+  .facing:not(.full) .transport {
+    margin: 0;
+    justify-content: center;
+  }
+  .facing:not(.full) main {
+    column-gap: 5px;
+    grid-template-columns: minmax(0, 1fr) 80px;
+  }
+  .facing:not(.full) .transport button {
+    overflow-wrap: anywhere;
+    font-size: 11px;
+    max-width: 66px;
+  }
+  .facing:not(.full) .transport .button-row {
+    flex-direction: column;
+  }
+  .facing:not(.full) .caption-tools {
+    display: flex;
+  }
+  .facing:not(.full) .transport .button-row,
+  .facing:not(.full) .caption-tools {
+    gap: 5px;
+  }
+  .facing:not(.full) #dual {
+    gap: 6px;
+    padding-block: 4px;
+  }
 }

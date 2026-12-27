@@ -46,9 +46,32 @@ const local = new StandaloneSession(
 );
 const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = /* HTML */ `<header>
-    <a class="brand" href="/">◈ LinguaRoom</a>
+    <a class="brand" href="/"
+      ><svg aria-hidden="true" width="27" height="27" viewBox="0 0 28 28">
+        <rect width="28" height="28" rx="9" fill="#16273b" />
+        <path
+          d="M7 12v5m3-8v10m4-13v16m4-13v10m3-7v4"
+          fill="none"
+          stroke="white"
+          stroke-linecap="round"
+          stroke-width="1.4"
+        /></svg
+      >LinguaRoom</a
+    >
     <div class="header-actions">
-      <button id="theme" aria-label="Toggle theme">◐</button>
+      <button id="theme" aria-label="Toggle theme">
+        <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20">
+          <circle
+            cx="10"
+            cy="10"
+            r="8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+          <path fill="currentColor" d="M10 2a8 8 0 0 0 0 16Z" />
+        </svg>
+      </button>
     </div>
   </header>
   <main>
@@ -67,24 +90,38 @@ app.innerHTML = /* HTML */ `<header>
       ><button id="sign-in" class="primary">Unlock host controls</button>
     </section>
     <dialog id="controls" class="panel" aria-label="Meeting settings" hidden>
-      <div class="section-title">
-        <h2>Meeting setup</h2>
-        <span class="dot"></span>
+      <div class="greetings" aria-hidden="true">
+        <span lang="de">Hallo!</span><span lang="fr">Bonjour!</span
+        ><span lang="es">¡Hola!</span>
       </div>
+      <h2>New meeting</h2>
+      <p class="intro">
+        LinguaRoom detects each speaker’s language automatically. Choose one
+        translation language for this meeting.
+      </p>
       <label
         >Session name<input
           id="name"
           value="My meeting"
           maxlength="100" /></label
-      ><label>Translate into<select id="target"></select></label
-      ><label
-        >Microphone<select id="device">
-          <option value="">Default microphone</option>
-        </select></label
-      ><button id="devices">Refresh microphones</button
-      ><label
-        >Input level<meter id="meter" min="0" max="1" value="0"></meter
-      ></label>
+      ><label>Translate into<select id="target"></select></label>
+      <details id="speech">
+        <summary>Microphone &amp; speech</summary>
+        <label
+          >Microphone<select id="device">
+            <option value="">Default microphone</option>
+          </select></label
+        ><button id="devices">Refresh microphones</button
+        ><label
+          >Input level<meter id="meter" min="0" max="1" value="0"></meter
+        ></label>
+        <label class="check"
+          ><input id="diarization" type="checkbox" checked />Identify
+          speakers</label
+        ><label class="check"
+          ><input id="endpoint" type="checkbox" checked />Detect pauses</label
+        >
+      </details>
       <div class="button-row">
         <button id="start" class="primary">Start meeting</button
         ><button id="pause" disabled>Pause</button
@@ -104,11 +141,6 @@ app.innerHTML = /* HTML */ `<header>
           ><button id="test">Test connection</button>
         </div>
         <label class="check"
-          ><input id="diarization" type="checkbox" checked />Identify
-          speakers</label
-        ><label class="check"
-          ><input id="endpoint" type="checkbox" checked />Detect pauses</label
-        ><label class="check"
           ><input id="save" type="checkbox" />Save transcript on this
           server</label
         >
@@ -133,9 +165,26 @@ app.innerHTML = /* HTML */ `<header>
     </dialog>
     <section class="captions-panel">
       <div class="headline">
-        <h2 id="meeting-title"></h2>
-        <strong id="language"></strong>
+        <div id="meeting-info"><h2 id="meeting-title"></h2></div>
       </div>
+      <strong id="language"></strong>
+      <dialog id="menu" aria-labelledby="menu-heading">
+        <form method="dialog">
+          <button aria-label="Close meeting options">×</button>
+        </form>
+        <h2 id="menu-heading">Meeting options</h2>
+        <button id="settings-button">Settings</button>
+        <button id="caption-button">Caption settings</button>
+        <button id="manage">Manage speakers</button>
+        <button id="export">Export transcript</button>
+        <button id="privacy">Provider &amp; privacy</button>
+        <p>Audio is sent to Soniox. No microphone audio is saved.</p>
+      </dialog>
+      <dialog id="people" aria-label="Manage speakers">
+        <form method="dialog"><button>Done</button></form>
+        <h2>Manage speakers</h2>
+        <div id="people-list"></div>
+      </dialog>
       <nav aria-label="Caption view">
         <button>Flow</button><button>Stage</button><button>Dual</button>
       </nav>
@@ -155,6 +204,7 @@ app.innerHTML = /* HTML */ `<header>
         <div id="stage" hidden></div>
         <div id="dual" hidden></div>
       </div>
+      <div id="levels" aria-hidden="true"></div>
       <dialog id="preferences">
         <form method="dialog"><button>Done</button></form>
         <h2>Caption settings</h2>
@@ -212,8 +262,7 @@ setupToggle.onclick = () => {
     provider.scrollIntoView();
     provider.querySelector("summary")!.focus();
   } else {
-    settings.showModal();
-    settings.scrollTop = 0;
+    el<HTMLDialogElement>("menu").showModal();
   }
 };
 const settings = document.querySelector<HTMLDialogElement>("#controls")!;
@@ -247,13 +296,13 @@ transport
   .insertAdjacentElement("beforebegin", restartMicrophone);
 transport.insertAdjacentHTML(
   "afterbegin",
-  `<div id="status"><span id="state"></span> <time id="elapsed"></time><meter id="level" min="0" max="1" aria-label="Microphone level"></meter></div><div class="caption-tools"><button id="prefs">Captions</button><button id="full">Fullscreen</button><button id="export">Export</button></div>`,
+  `<div id="status"><span id="state"></span> <time id="elapsed"></time><meter id="level" min="0" max="1" aria-label="Microphone level"></meter></div><div class="caption-tools"><button id="full" aria-label="Fullscreen"><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button><button id="prefs" aria-label="Caption settings">Tᴛ</button></div>`,
 );
 transport
   .querySelector(".button-row")!
   .insertAdjacentHTML(
     "beforeend",
-    '<button class="primary" id="new">New meeting</button>',
+    '<button id="end-export">Export</button><button class="primary" id="new">New meeting</button>',
   );
 document.querySelector("main")!.append(transport);
 document.querySelector(".header-actions")!.prepend(setupToggle);
@@ -275,10 +324,6 @@ function el<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T;
 }
 const provider = el("key").closest("details")!;
-el("target").parentElement!.insertAdjacentHTML(
-  "afterend",
-  "<small>Spoken languages detected automatically</small>",
-);
 provider
   .querySelector("summary")!
   .insertAdjacentHTML(
@@ -286,6 +331,18 @@ provider
     "<small>Session settings apply at the next start.</small>",
   );
 const panel = document.querySelector<HTMLElement>(".captions-panel")!;
+// Render recent microphone measurements. The meter remains available to assistive technology.
+const bars = Array.from({ length: 45 }, () =>
+  el("levels").appendChild(document.createElement("i")),
+);
+const historyLevels = new Float32Array(bars.length);
+function showLevel(level: number) {
+  historyLevels.copyWithin(0, 1);
+  historyLevels[historyLevels.length - 1] = Math.min(1, level * 6);
+  bars.forEach(
+    (bar, index) => (bar.style.height = 3 + 27 * historyLevels[index] + "px"),
+  );
+}
 const followers: Array<() => void> = [];
 function scrollArea(area: HTMLElement) {
   const jump = document.createElement("button");
@@ -357,11 +414,104 @@ el("swap").onclick = () => {
   render();
 };
 el("prefs").onclick = () => el<HTMLDialogElement>("preferences").showModal();
-el("export").onclick = () => el<HTMLDialogElement>("downloads").showModal();
+const menu = el<HTMLDialogElement>("menu");
+menu.addEventListener("click", (event) => {
+  if (event.target === menu && event.clientY < menu.getBoundingClientRect().top)
+    menu.close();
+});
+function openSettings(privacy: boolean) {
+  menu.close();
+  settings.showModal();
+  settings.scrollTop = 0;
+  if (privacy) {
+    provider.open = true;
+    provider.scrollIntoView();
+    provider.querySelector("summary")!.focus();
+  }
+}
+el("settings-button").onclick = () => openSettings(false);
+el("privacy").onclick = () => openSettings(true);
+el("caption-button").onclick = () => {
+  menu.close();
+  el("prefs").click();
+};
+el("export").onclick = () => {
+  menu.close();
+  el<HTMLDialogElement>("downloads").showModal();
+};
+el("end-export").onclick = () => el<HTMLDialogElement>("downloads").showModal();
+el("manage").onclick = () => {
+  menu.close();
+  const people = el<HTMLDialogElement>("people");
+  const list = el("people-list");
+  list.replaceChildren();
+  const ids = new Set(
+    room?.segments.map((s) => s.speakerId).filter((id): id is string => !!id),
+  );
+  if (!ids.size)
+    list.textContent = "Speaker names will appear here when identified.";
+  for (const id of ids) {
+    const button = document.createElement("button");
+    button.textContent = room?.speakers[id] ?? "Speaker " + id;
+    button.onclick = () => {
+      people.close();
+      editSpeaker(id, button.textContent!);
+    };
+    list.append(button);
+  }
+  people.showModal();
+};
+function editSpeaker(id: string, name: string, segmentId?: string) {
+  const dialog = el<HTMLDialogElement>("speaker");
+  const input = el<HTMLInputElement>("speaker-id");
+  input.value = id;
+  input.parentElement!.hidden = !segmentId;
+  el<HTMLInputElement>("speaker-name").value = name;
+  dialog.returnValue = "";
+  dialog.onclose = () => {
+    if (dialog.returnValue === "save")
+      void api("speaker", {
+        id: input.value,
+        name: value("speaker-name"),
+        segmentId,
+      }).catch((e) => notice(e.message));
+  };
+  dialog.showModal();
+}
+const portrait = matchMedia("(orientation: portrait)");
+function placeControls() {
+  const inTitle =
+    portrait.matches && !full && app.classList.contains("meeting");
+  const status = el("status");
+  const destination = inTitle ? el("meeting-info") : transport;
+  if (status.parentElement !== destination) {
+    if (inTitle) destination.append(status);
+    else destination.prepend(status);
+  }
+  if (!viewer) {
+    const parent = document.querySelector(
+      inTitle ? ".headline" : ".header-actions",
+    )!;
+    if (setupToggle.parentElement !== parent) parent.prepend(setupToggle);
+  }
+}
+portrait.addEventListener("change", placeControls);
 function toggleFull() {
   full = !full;
   app.classList.toggle("full", full);
-  el("full").textContent = full ? "Exit fullscreen" : "Fullscreen";
+  el("full").setAttribute(
+    "aria-label",
+    full ? "Exit fullscreen" : "Fullscreen",
+  );
+  el("full")
+    .querySelector("path")!
+    .setAttribute(
+      "d",
+      full
+        ? "M9 3v6H3m12-6v6h6M3 15h6v6m6 0v-6h6"
+        : "M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6",
+    );
+  placeControls();
   if (full) {
     // Keep the viewport layout when the browser rejects native fullscreen.
     void document.documentElement.requestFullscreen?.().catch(() => {});
@@ -390,7 +540,9 @@ function clock() {
       )
     : 0;
   el("elapsed").textContent =
-    Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    String(Math.floor(seconds / 60)).padStart(2, "0") +
+    ":" +
+    String(seconds % 60).padStart(2, "0");
 }
 setInterval(clock, 1000);
 if (!viewer) el("downloads").onclose = () => panel.before(el("notice"));
@@ -416,6 +568,8 @@ function layout() {
     view = "flow";
     swapped = flipped = false;
     endedAt = 0;
+    historyLevels.fill(0);
+    showLevel(0);
   }
   if (ended) {
     endedAt ||= Date.now();
@@ -424,12 +578,22 @@ function layout() {
   clock();
   el("level").hidden = !capturing || paused;
   if (capturing && paused) el("state").textContent = "Paused";
+  else if (
+    capturing &&
+    room?.state === "connected" &&
+    el("state").textContent === "connected"
+  )
+    el("state").textContent = "Live";
   app.classList.toggle("meeting", meeting);
+  app.classList.toggle("paused", capturing && paused);
+  app.classList.toggle("recording", capturing);
+  placeControls();
   panel.hidden = !meeting;
   transport.hidden = !viewer && !authenticated;
   setupToggle.hidden = !authenticated;
   el("prefs").hidden = el("full").hidden = !meeting || starting;
-  el("export").hidden = viewer || !room || starting;
+  app.classList.toggle("ended", ended);
+  if (!viewer) el("export").hidden = !room || starting;
   if (!viewer) {
     if (!meeting && authenticated && !settings.open) {
       settings.show();
@@ -438,11 +602,17 @@ function layout() {
     if (meeting && settings.open && !settings.matches(":modal"))
       settings.close();
     closeSettings.hidden = !meeting;
-    setupToggle.textContent = meeting ? "Options" : "Provider & privacy";
+    setupToggle.textContent = meeting ? "•••" : "Provider & privacy";
+    setupToggle.setAttribute(
+      "aria-label",
+      meeting ? "Meeting options" : "Provider & privacy",
+    );
+    setupToggle.setAttribute("aria-controls", meeting ? "menu" : "controls");
     el("start").hidden = starting || capturing || ended;
     el("pause").hidden = !capturing || starting;
     el("stop").hidden = !meeting || ended;
     el("new").hidden = !ended;
+    el("end-export").hidden = !ended;
     el<HTMLSelectElement>("target").disabled = meeting;
     if (room) el<HTMLSelectElement>("target").value = room.target;
     el<HTMLButtonElement>("test").disabled =
@@ -450,10 +620,10 @@ function layout() {
     el<HTMLButtonElement>("clear").disabled = !ended;
     settings.querySelector("h2")!.textContent = meeting
       ? "Meeting options"
-      : "Meeting setup";
+      : "New meeting";
   }
   const target = names.of(room?.target ?? "en")!;
-  el("language").textContent = "→ " + target;
+  el("language").textContent = "Auto-detect  →  " + target;
   el("pane-original").querySelector("h3")!.textContent = "Originals";
   el("pane-translation").querySelector("h3")!.textContent = target;
   tabs.forEach((button) =>
@@ -465,9 +635,13 @@ function layout() {
   for (const mode of ["flow", "dual", "stage"]) el(mode).hidden = mode !== view;
   app.dataset.view = view;
   const both = checked("original") && checked("translation");
+  el("swap").hidden = !flipped;
+  el("language").hidden = view === "dual" && both;
   el("orientation").hidden = view !== "dual" || !both;
+  el("flip").setAttribute("aria-pressed", String(flipped));
   el("flip").textContent = flipped ? "Unflip" : "Flip top pane";
   el("dual").classList.toggle("flipped", both && flipped);
+  app.classList.toggle("facing", view === "dual" && both && flipped);
   for (const channel of ["original", "translation"]) {
     const pane = el("pane-" + channel);
     pane.hidden = el("stage" + channel).hidden = !checked(channel);
@@ -497,6 +671,12 @@ function renderDiagnostics() {
   );
 }
 function notice(message: string) {
+  // A user-initiated pause also fires the browser's suspended state event.
+  if (
+    paused &&
+    message === "Audio capture suspended by browser. Resume capture."
+  )
+    return;
   if (!viewer && value("key") && message.includes(value("key")))
     message = "Provider error. Check your key.";
   if (settings.matches(":modal")) settings.prepend(el("notice"));
@@ -505,7 +685,9 @@ function notice(message: string) {
   el("notice").textContent = message;
   el("notice").classList.toggle(
     "routine",
-    message.startsWith("Meeting live.") || message === "Capture resumed.",
+    message.startsWith("Capture paused.") ||
+      message.startsWith("Meeting live.") ||
+      message === "Capture resumed.",
   );
   renderDiagnostics();
 }
@@ -697,21 +879,8 @@ function draw(container: HTMLElement, visible: Snapshot["segments"]) {
         room.speakers[s.speakerId ?? ""] ?? `Speaker ${s.speakerId ?? "?"}`;
       label.disabled = viewer;
       label.title = "Rename speaker or correct speaker ID";
-      label.onclick = () => {
-        const dialog = el<HTMLDialogElement>("speaker");
-        el<HTMLInputElement>("speaker-id").value = s.speakerId ?? "1";
-        el<HTMLInputElement>("speaker-name").value = label.textContent!;
-        dialog.returnValue = "";
-        dialog.onclose = () => {
-          if (dialog.returnValue === "save")
-            void api("speaker", {
-              id: value("speaker-id"),
-              name: value("speaker-name"),
-              segmentId: s.id,
-            }).catch((e) => notice(e.message));
-        };
-        dialog.showModal();
-      };
+      label.onclick = () =>
+        editSpeaker(s.speakerId ?? "1", label.textContent!, s.id);
       label.dataset.initials = label.textContent
         .trim()
         .split(/\s+/)
@@ -721,13 +890,46 @@ function draw(container: HTMLElement, visible: Snapshot["segments"]) {
         .toUpperCase();
       meta.append(label);
     }
-    const language = document.createElement("span");
-    language.textContent = `${s.channel === "translation" ? "Translation" : s.sourceLanguage ? names.of(s.sourceLanguage) : "Language pending"} · ${s.final ? "Final" : "Live"}${s.startMs !== undefined ? ` · ${(s.startMs / 1000).toFixed(1)}s` : ""}`;
-    meta.append(language);
+    if (s.startMs !== undefined) {
+      const time = document.createElement("time");
+      const seconds = Math.floor(s.startMs / 1000);
+      time.textContent =
+        String(Math.floor(seconds / 60)).padStart(2, "0") +
+        ":" +
+        String(seconds % 60).padStart(2, "0");
+      meta.append(time);
+    }
+    if (s.channel === "original") {
+      const language = document.createElement("span");
+      language.textContent = s.sourceLanguage
+        ? names.of(s.sourceLanguage)!
+        : "Language pending";
+      meta.append(language);
+    }
+    if (!s.final) meta.append("Live");
+    row.dataset.speaker = s.speakerId ?? "";
     const text = document.createElement("p");
     text.textContent = s.translated || s.original;
     text.dir = "auto";
     row.append(meta, text);
+  }
+  // Collapse redundant speaker headings only. Each channel keeps its own events and timing.
+  if (view !== "dual") {
+    const scope = view === "stage" ? el("stage") : container;
+    let previous: HTMLElement | undefined;
+    for (const row of Array.from(
+      scope.querySelectorAll<HTMLElement>("article:not([hidden])"),
+    )) {
+      row.classList.toggle(
+        "continuation",
+        !!row.dataset.speaker &&
+          row.dataset.speaker === previous?.dataset.speaker &&
+          row.classList.contains("translation") &&
+          !!previous?.classList.contains("original") &&
+          row.classList.contains("final"),
+      );
+      previous = row;
+    }
   }
   if (anchor?.isConnected)
     area.scrollTop +=
@@ -894,6 +1096,7 @@ function startMeeting(): Promise<void> | void {
             "meter",
           ).value = Math.min(1, level * 5);
           if (!capturing || paused) return;
+          showLevel(level);
           if (standalone) {
             local.audio(pcm);
             return;
@@ -1157,6 +1360,8 @@ document.addEventListener("visibilitychange", () => {
 });
 if (viewer) {
   document.body.classList.add("viewer");
+  menu.remove();
+  el("people").remove();
   settings.remove();
   el("downloads").remove();
   el("login").remove();

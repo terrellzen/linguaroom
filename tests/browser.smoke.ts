@@ -104,6 +104,7 @@ try {
   await page.locator("#controls").waitFor({ state: "visible" });
   await page.locator("#key").fill("synthetic-test-key");
   await page.check("#save");
+  await page.click("#speech > summary");
   await page.click("#devices");
   await page.fill("#name", "Project kickoff");
   page.on("dialog", (dialog) => dialog.accept());
@@ -170,6 +171,24 @@ try {
     .first()
     .filter({ hasText: "Alex Lee" })
     .waitFor();
+  await page.click("#pause");
+  await page.locator("#app.paused").waitFor();
+  for (const mode of ["Flow", "Stage", "Dual"]) {
+    await page.locator("nav").getByText(mode).click();
+    await page.screenshot({ path: `/tmp/meeting-${mode}.png` });
+  }
+  assert.equal(await page.isVisible("#swap"), false);
+  await page.click("#flip");
+  await page.screenshot({ path: "/tmp/meeting-flipped.png" });
+  await page.click("#setup-toggle");
+  await page.screenshot({ path: "/tmp/meeting-options.png" });
+  await page.click("#manage");
+  await page.locator("#people-list").getByText("Alex Lee").waitFor();
+  await page.keyboard.press("Escape");
+  await page.click("#flip");
+  await page.locator("nav").getByText("Flow").click();
+  await page.click("#pause");
+  await page.locator("#app.paused").waitFor({ state: "detached" });
   for (const [language, text] of [
     ["de", "Guten Morgen!"],
     ["fr", "On commence ?"],
@@ -227,6 +246,13 @@ try {
           await bottom.evaluate((e) => getComputedStyle(e).transform),
           "none",
         );
+        if (width > height) {
+          const options = await page.locator("#setup-toggle").boundingBox();
+          assert.ok(
+            options &&
+              options.x + options.width <= (await top.boundingBox())!.x,
+          );
+        }
         if (width !== 320)
           await page.screenshot({ path: `/tmp/dual-${width}.png` });
       }
@@ -350,6 +376,7 @@ try {
   );
   await page.click("#dualtranslation-live");
   await page.click("#setup-toggle");
+  await page.click("#settings-button");
   await page.getByText("Sharing & diagnostics").click();
   await page.click("#rotate");
   await viewer.getByText(/Access expired or revoked/).waitFor();
@@ -359,6 +386,7 @@ try {
     .getByText("Meeting ended. API key reference discarded.", { exact: true })
     .waitFor();
   await page.click("#setup-toggle");
+  await page.click("#settings-button");
   await page.click("#saved");
   const savedLink = page.locator("#saved-list a");
   await savedLink.waitFor();
@@ -526,6 +554,13 @@ try {
   });
   await device.goto(origin);
   device.setDefaultTimeout(15500);
+  assert.ok(await device.isVisible("#key"));
+  assert.equal(await device.inputValue("#target"), "en");
+  await device
+    .locator("summary")
+    .filter({ hasText: "Provider & privacy" })
+    .click();
+  await device.screenshot({ path: "/tmp/meeting-setup.png" });
   for (const viewport of [
     { width: 568, height: 280 },
     { width: 844, height: 390 },
@@ -556,6 +591,7 @@ try {
   assert.equal(initialDiagnostics.capture.contextState, "closed");
   assert.equal(initialDiagnostics.capture.startCount, 0);
   await device.locator("#setup-toggle").click();
+  await device.click("#speech > summary");
   await device.locator("#microphone-test summary").click();
   for (const captureMode of ["default", "meeting"]) {
     await device.locator("[data-mode]").selectOption(captureMode);
@@ -719,6 +755,7 @@ try {
     })
     .waitFor();
   await device.locator("#setup-toggle").click();
+  await device.click("#settings-button");
   const diagnostics = JSON.parse(
     (await device.locator("#diagnostics").textContent()) ?? "{}",
   );
@@ -828,6 +865,7 @@ try {
       .forEach((child) => child.remove());
   });
   const download = device.waitForEvent("download");
+  await device.click("#setup-toggle");
   await device.locator("#export").click();
   await device.getByRole("link", { name: "TXT", exact: true }).click();
   assert.equal((await download).suggestedFilename(), "linguaroom.txt");
@@ -875,7 +913,9 @@ try {
       .waitFor();
   }
   assert.equal(standaloneConnections, 12);
+  assert.ok(await device.isVisible("#end-export"));
   await device.locator("#setup-toggle").click();
+  await device.click("#settings-button");
   if (!(await device.isVisible("#clear-key")))
     await device
       .locator("summary")
