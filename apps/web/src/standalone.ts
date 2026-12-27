@@ -1,3 +1,4 @@
+import { configuration } from "../../../packages/shared/soniox.js";
 import type { Snapshot, Start } from "../../../packages/shared/protocol";
 import {
   Normalizer,
@@ -58,18 +59,7 @@ export class StandaloneSession {
       ws.onopen = () => {
         if (this.socket !== ws) return;
         clearTimeout(timeout);
-        ws.send(
-          JSON.stringify({
-            model: "stt-rt-v5",
-            audio_format: "pcm_s16le",
-            sample_rate: 16000,
-            num_channels: 1,
-            enable_language_identification: true,
-            enable_speaker_diarization: options.diarization,
-            enable_endpoint_detection: options.endpoint,
-            translation: { type: "one_way", target_language: options.target },
-          }),
-        );
+        ws.send(JSON.stringify(configuration(options)));
         room.state = "connected";
         this.publish();
         this.keepalive = setInterval(() => {

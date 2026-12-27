@@ -1,3 +1,4 @@
+import { configuration } from "../packages/shared/soniox.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,6 +45,7 @@ function setup() {
   }
   const scope = vm.createContext({
     WebSocket: Socket,
+    configuration,
     Blob,
     crypto: { randomUUID: () => "test-room" },
     Date: class extends Date {
@@ -90,6 +92,9 @@ function setup() {
     await Promise.resolve();
     sockets.at(-1)!.open();
     await started;
+    const config = JSON.parse(sockets.at(-1)!.sent[0] as string);
+    assert.equal(config.model, "stt-rt-v6");
+    assert.ok(!("api_key" in config));
   };
   return {
     session: scope.session,

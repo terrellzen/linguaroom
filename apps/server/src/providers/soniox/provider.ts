@@ -10,18 +10,7 @@ import type {
   SpeechStream,
 } from "../speech-provider.js";
 import { Normalizer, responseSchema } from "./normalizer.js";
-export function configuration(o: Start) {
-  return {
-    model: "stt-rt-v5",
-    audio_format: "pcm_s16le",
-    sample_rate: 16000,
-    num_channels: 1,
-    enable_language_identification: true,
-    enable_speaker_diarization: o.diarization,
-    enable_endpoint_detection: o.endpoint,
-    translation: { type: "one_way", target_language: o.target },
-  };
-}
+import { configuration } from "../../../../../packages/shared/soniox.js";
 export class SonioxProvider implements SpeechProvider {
   readonly id = "soniox";
   constructor(

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Normalizer } from "../apps/server/src/providers/soniox/normalizer.js";
-import { configuration } from "../apps/server/src/providers/soniox/provider.js";
+import { configuration } from "../packages/shared/soniox.js";
 import { config } from "../apps/server/src/config.js";
 import { exportTranscript } from "../apps/server/src/export.js";
 import { startSchema, type Snapshot } from "../packages/shared/protocol.js";
@@ -10,7 +10,7 @@ test("documented Soniox configuration never contains API key", () => {
   const c = configuration(
     startSchema.parse({ key: "secret1234", target: "bg" }),
   );
-  assert.equal(c.model, "stt-rt-v5");
+  assert.equal(c.model, "stt-rt-v6");
   assert.equal(c.audio_format, "pcm_s16le");
   assert.equal(c.sample_rate, 16000);
   assert.deepEqual(c.translation, { type: "one_way", target_language: "bg" });
