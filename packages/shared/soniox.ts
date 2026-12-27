@@ -9,6 +9,8 @@ export function configuration(o: Start) {
     enable_language_identification: true,
     enable_speaker_diarization: o.diarization,
     enable_endpoint_detection: o.endpoint,
-    translation: { type: "one_way", target_language: o.target },
+    translation: o.twoWay
+      ? { type: "two_way", language_a: "en", language_b: o.target }
+      : { type: "one_way", target_language: o.target },
   };
 }

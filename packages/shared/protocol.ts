@@ -65,12 +65,17 @@ export const startSchema = z
   .object({
     key: z.string().min(8).max(512).optional(),
     target: z.enum(languages),
+    twoWay: z.boolean().optional(),
     name: z.string().max(100).default("Meeting"),
     diarization: z.boolean().default(true),
     endpoint: z.boolean().default(true),
     save: z.boolean().default(false),
   })
-  .strict();
+  .strict()
+  .refine((s) => !s.twoWay || s.target !== "en", {
+    path: ["target"],
+    message: "Choose a second language for two-way translation.",
+  });
 export type Start = z.infer<typeof startSchema>;
 export interface Segment {
   id: string;
@@ -108,6 +113,7 @@ export interface Snapshot {
   id: string;
   name: string;
   target: string;
+  twoWay?: boolean;
   state: string;
   segments: Segment[];
   speakers: Record<string, string>;

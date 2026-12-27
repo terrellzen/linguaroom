@@ -2,6 +2,8 @@
 
 A browser-first meeting translation app. The default standalone mode runs on your phone or computer and streams microphone audio directly to Soniox. No Node.js server, host login, Termux, or sharing setup is required. Internet access and your own Soniox API key with available quota/payment are required.
 
+For a bilingual conversation, turn on **Two-way with English** and choose a second language before starting. Soniox translates each turn into the opposite language in a single live stream. With both caption channels enabled, Dual dedicates one pane to each language. Flip and swap for face-to-face reading. Leave the switch off for automatic detection into one target language. See [setup](docs/mobile/two-way-setup.png) and [Dual](docs/mobile/two-way-dual.png).
+
 ## Standalone — GitHub Pages
 
 Build with `npm run build:web` and publish `dist/web` using your GitHub Pages deployment workflow. In the repository's **Settings → Pages**, choose **GitHub Actions** as the source when using an Actions deployment. The frontend works under a repository subpath and on a custom domain. No API keys belong in GitHub secrets or the published build.

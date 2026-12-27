@@ -204,3 +204,64 @@ test("a vanished provisional ID can return with a newer revision", () => {
   assert.ok(returned.revision > cleared.revision);
   assert.equal(returned.original, "three");
 });
+
+test("two-way translation validates a distinct partner and follows the language of each turn", () => {
+  assert.equal(
+    startSchema.safeParse({ target: "en", twoWay: true }).success,
+    false,
+  );
+  const start = startSchema.parse({ target: "es", twoWay: true });
+  assert.deepEqual(configuration(start).translation, {
+    type: "two_way",
+    language_a: "en",
+    language_b: "es",
+  });
+  const n = new Normalizer(start.target, "test", start.twoWay);
+  const token = { speaker: "1", is_final: true };
+  const segments = n.accept({
+    tokens: [
+      { ...token, text: "Hello", language: "en", start_ms: 0, end_ms: 120 },
+      {
+        ...token,
+        text: "Hola",
+        language: "es",
+        source_language: "en",
+        translation_status: "translation",
+      },
+      { ...token, text: "Gracias", language: "es", start_ms: 220, end_ms: 440 },
+      {
+        ...token,
+        text: "Thanks",
+        language: "en",
+        source_language: "es",
+        translation_status: "translation",
+      },
+    ],
+    finished: true,
+  });
+  assert.deepEqual(
+    segments.map((s) => [s.channel, s.sourceLanguage, s.targetLanguage]),
+    [
+      ["original", "en", "es"],
+      ["translation", "en", "es"],
+      ["original", "es", "en"],
+      ["translation", "es", "en"],
+    ],
+  );
+  const room: Snapshot = {
+    id: "test",
+    name: "test",
+    target: "es",
+    twoWay: true,
+    state: "ended",
+    startedAt: "",
+    speakers: {},
+    metrics: {},
+    segments,
+  };
+  assert.match(
+    exportTranscript(room, "txt"),
+    /\[es\] Hola[\s\S]*\[en\] Thanks/,
+  );
+  assert.doesNotMatch(exportTranscript(room, "srt"), /Hola|Thanks/);
+});

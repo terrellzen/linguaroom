@@ -460,6 +460,7 @@ try {
     "wss://stt-rt.soniox.com/transcribe-websocket",
     (ws) => {
       standaloneConnections++;
+      let pair = false;
       let replied = false;
       let configured = false;
       ws.onMessage((message) => {
@@ -472,6 +473,13 @@ try {
           assert.equal(config.audio_format, "pcm_s16le");
           assert.equal(config.sample_rate, 16000);
           assert.equal(config.num_channels, 1);
+          pair = config.translation.type === "two_way";
+          if (pair)
+            assert.deepEqual(config.translation, {
+              type: "two_way",
+              language_a: "en",
+              language_b: "es",
+            });
           configured = true;
         } else if (!replied) {
           assert.ok(
@@ -484,6 +492,44 @@ try {
             "Each frame must be 100 ms of 16 kHz mono PCM",
           );
           replied = true;
+          if (pair) {
+            const token = { is_final: true, speaker: "1" };
+            ws.send(
+              JSON.stringify({
+                tokens: [
+                  { ...token, text: "Hello", language: "en" },
+                  {
+                    ...token,
+                    text: "Hola",
+                    language: "es",
+                    source_language: "en",
+                    translation_status: "translation",
+                  },
+                  { ...token, text: "Gracias", language: "es" },
+                  { ...token, text: "<end>" },
+                ],
+              }),
+            );
+            setTimeout(
+              () =>
+                ws.send(
+                  JSON.stringify({
+                    tokens: [
+                      {
+                        ...token,
+                        text: "Thanks",
+                        language: "en",
+                        source_language: "es",
+                        translation_status: "translation",
+                      },
+                      { ...token, text: "<end>" },
+                    ],
+                  }),
+                ),
+              150,
+            );
+            return;
+          }
           setTimeout(
             () =>
               ws.send(
@@ -913,6 +959,39 @@ try {
       .waitFor();
   }
   assert.equal(standaloneConnections, 12);
+  await device.click("#new");
+  await device.check("#two-way");
+  assert.equal(await device.inputValue("#target"), "");
+  await device.click("#start");
+  assert.equal(standaloneConnections, 12);
+  await device.selectOption("#target", "es");
+  await device.click("#start");
+  await device
+    .locator("#captions")
+    .getByText("Thanks", { exact: true })
+    .waitFor();
+  assert.equal(await device.textContent("#language"), "English ↔ Spanish");
+  assert.ok(await device.isDisabled("#two-way"));
+  await device.locator("nav").getByText("Stage").click();
+  assert.equal(await device.textContent("#stagetranslation p"), "Thanks");
+  await device.locator("nav").getByText("Dual").click();
+  assert.deepEqual(await device.locator("#dualoriginal p").allTextContents(), [
+    "Hello",
+    "Thanks",
+  ]);
+  assert.deepEqual(
+    await device.locator("#dualtranslation p").allTextContents(),
+    ["Hola", "Gracias"],
+  );
+  await device.click("#flip");
+  await device.click("#swap");
+  assert.equal(await device.textContent("#dual .first h3"), "Spanish");
+  await device.click("#pause");
+  await device.locator("#app.paused").waitFor();
+  await device.screenshot({ path: "/tmp/two-way.png" });
+  assert.equal(standaloneConnections, 13);
+  await device.click("#stop");
+  await device.locator("#new").waitFor();
   assert.ok(await device.isVisible("#end-export"));
   await device.locator("#setup-toggle").click();
   await device.click("#settings-button");
@@ -924,6 +1003,8 @@ try {
   await device.locator("#clear-key").click();
   await device.click(".close-settings");
   await device.click("#new");
+  assert.equal(await device.isChecked("#two-way"), false);
+  assert.equal(await device.inputValue("#target"), "en");
   await device.selectOption("#target", "fr");
   assert.equal(await device.inputValue("#target"), "fr");
   await device.fill("#key", "synthetic-rejected-key");

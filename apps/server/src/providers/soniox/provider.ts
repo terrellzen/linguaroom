@@ -31,7 +31,11 @@ export class SonioxProvider implements SpeechProvider {
       maxPayload: 2 * 1024 * 1024,
     });
     key = "";
-    const normalizer = new Normalizer(options.target, randomUUID());
+    const normalizer = new Normalizer(
+      options.target,
+      randomUUID(),
+      options.twoWay,
+    );
     let ending = false;
     let timer: NodeJS.Timeout | undefined;
     let rotation: NodeJS.Timeout | undefined;

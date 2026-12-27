@@ -291,6 +291,7 @@ export async function createApp(
         id: randomUUID(),
         name: options.name,
         target: options.target,
+        ...(options.twoWay ? { twoWay: true } : {}),
         state: "connecting",
         segments: [],
         speakers: {},

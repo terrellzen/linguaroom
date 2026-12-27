@@ -100,11 +100,15 @@ app.innerHTML = /* HTML */ `<header>
         translation language for this meeting.
       </p>
       <label
-        >Session name<input
-          id="name"
-          value="My meeting"
-          maxlength="100" /></label
-      ><label>Translate into<select id="target"></select></label>
+        >Session name<input id="name" value="My meeting" maxlength="100"
+      /></label>
+      <label class="check" id="direction"
+        ><input id="two-way" type="checkbox" />Two-way with English</label
+      >
+      <label
+        ><span id="target-label">Translate into</span
+        ><select id="target" required></select
+      ></label>
       <details id="speech">
         <summary>Microphone &amp; speech</summary>
         <label
@@ -553,7 +557,9 @@ if (!viewer)
     room = null;
     local.room = null;
     document.querySelectorAll("[data-segment]").forEach((row) => row.remove());
-    el<HTMLInputElement>("target").value = "en";
+    twoWay.checked = false;
+    targetSelect.value = "en";
+    syncDirection();
     el<HTMLInputElement>("name").value = "My meeting";
     notice("");
     render();
@@ -613,8 +619,16 @@ function layout() {
     el("stop").hidden = !meeting || ended;
     el("new").hidden = !ended;
     el("end-export").hidden = !ended;
-    el<HTMLSelectElement>("target").disabled = meeting;
-    if (room) el<HTMLSelectElement>("target").value = room.target;
+    targetSelect.disabled = twoWay.disabled = meeting;
+    if (
+      room &&
+      (twoWay.checked !== Boolean(room.twoWay) ||
+        targetSelect.value !== room.target)
+    ) {
+      twoWay.checked = Boolean(room.twoWay);
+      targetSelect.value = room.target;
+      syncDirection();
+    }
     el<HTMLButtonElement>("test").disabled =
       starting || capturing || testingProvider;
     el<HTMLButtonElement>("clear").disabled = !ended;
@@ -623,9 +637,15 @@ function layout() {
       : "New meeting";
   }
   const target = names.of(room?.target ?? "en")!;
-  el("language").textContent = "Auto-detect  →  " + target;
-  el("pane-original").querySelector("h3")!.textContent = "Originals";
-  el("pane-translation").querySelector("h3")!.textContent = target;
+  const splitByLanguage = bilingualPanes();
+  el("language").textContent = room?.twoWay
+    ? "English ↔ " + target
+    : "Auto-detect  →  " + target;
+  el("pane-original").querySelector("h3")!.textContent = splitByLanguage
+    ? "English"
+    : "Originals";
+  el("pane-translation").querySelector("h3")!.textContent =
+    room?.twoWay && !splitByLanguage ? "Translations" : target;
   tabs.forEach((button) =>
     button.setAttribute(
       "aria-pressed",
@@ -755,16 +775,41 @@ for (const lang of languages) {
   option.textContent = `${names.of(lang)} (${lang})`;
   el("target").append(option);
 }
-el<HTMLSelectElement>("target").value = "en";
+const targetSelect = el<HTMLSelectElement>("target");
+const twoWay = el<HTMLInputElement>("two-way");
+const english =
+  targetSelect.querySelector<HTMLOptionElement>('option[value="en"]')!;
+const choose = new Option("Choose another language", "");
+choose.disabled = true;
+targetSelect.prepend(choose);
+targetSelect.value = "en";
+function syncDirection() {
+  english.disabled = english.hidden = twoWay.checked;
+  choose.hidden = !twoWay.checked;
+  if (twoWay.checked && targetSelect.value === "en") targetSelect.value = "";
+  if (!twoWay.checked && !targetSelect.value) targetSelect.value = "en";
+  el("target-label").textContent = twoWay.checked
+    ? "Second language"
+    : "Translate into";
+  settings.querySelector(".intro")!.textContent = twoWay.checked
+    ? "Speak English or the other language. LinguaRoom automatically translates each turn into the opposite language."
+    : "LinguaRoom detects each speaker’s language automatically. Choose one translation language for this meeting.";
+}
+twoWay.onchange = syncDirection;
+syncDirection();
 function options() {
   return {
     key: value("key") || undefined,
     target: value("target"),
+    ...(twoWay.checked ? { twoWay: true } : {}),
     name: value("name"),
     diarization: checked("diarization"),
     endpoint: checked("endpoint"),
     save: standalone ? false : checked("save"),
   };
+}
+function bilingualPanes() {
+  return Boolean(room?.twoWay && checked("original") && checked("translation"));
 }
 function render() {
   const waitingForAudio =
@@ -812,7 +857,18 @@ function render() {
   if (!room) return;
   const rows = room.segments.slice(-300);
   if (view === "flow") draw(el("captions"), rows);
-  else
+  else if (view === "dual" && bilingualPanes()) {
+    // Keep each reader's language on their side even when turns alternate.
+    const other = room.target;
+    const onOtherSide = (s: Snapshot["segments"][number]) =>
+      (s.channel === "translation" ? s.targetLanguage : s.sourceLanguage) ===
+      other;
+    draw(
+      el("dualoriginal"),
+      rows.filter((s) => !onOtherSide(s)),
+    );
+    draw(el("dualtranslation"), rows.filter(onOtherSide));
+  } else
     for (const channel of ["original", "translation"] as const) {
       const parts = rows.filter((s) => s.channel === channel);
       draw(
@@ -852,13 +908,16 @@ function draw(container: HTMLElement, visible: Snapshot["segments"]) {
   container.querySelectorAll<HTMLElement>("[data-segment]").forEach((row) => {
     if (!keep.has(row.dataset.segment!)) row.remove();
   });
+  // A revised language can move an earlier run into an already populated pane.
+  let next = container.firstElementChild;
   for (const s of visible) {
     let row = existing.get(s.id);
     if (!row) {
       row = document.createElement("article");
       row.dataset.segment = s.id;
-      container.append(row);
     }
+    if (row !== next) container.insertBefore(row, next);
+    next = row.nextElementSibling;
     row.className = `caption ${s.final ? "final" : "partial"} ${s.channel}`;
     row.hidden = !checked(s.channel);
     row.hidden = row.hidden || (!s.original && !s.translated);
@@ -867,6 +926,7 @@ function draw(container: HTMLElement, visible: Snapshot["segments"]) {
       checked("original"),
       checked("labels"),
       room.speakers,
+      room.twoWay,
     ]);
     if (row.dataset.signature === signature) continue;
     row.dataset.signature = signature;
@@ -899,11 +959,14 @@ function draw(container: HTMLElement, visible: Snapshot["segments"]) {
         String(seconds % 60).padStart(2, "0");
       meta.append(time);
     }
-    if (s.channel === "original") {
+    if (s.channel === "original" || room.twoWay) {
       const language = document.createElement("span");
-      language.textContent = s.sourceLanguage
-        ? names.of(s.sourceLanguage)!
-        : "Language pending";
+      const code =
+        s.channel === "translation" ? s.targetLanguage : s.sourceLanguage;
+      language.textContent =
+        code && code !== "und"
+          ? (s.channel === "translation" ? "→ " : "") + names.of(code)
+          : "Language pending";
       meta.append(language);
     }
     if (!s.final) meta.append("Live");
@@ -922,7 +985,8 @@ function draw(container: HTMLElement, visible: Snapshot["segments"]) {
     )) {
       row.classList.toggle(
         "continuation",
-        !!row.dataset.speaker &&
+        !room.twoWay &&
+          !!row.dataset.speaker &&
           row.dataset.speaker === previous?.dataset.speaker &&
           row.classList.contains("translation") &&
           !!previous?.classList.contains("original") &&
@@ -1062,6 +1126,7 @@ function startMeeting(): Promise<void> | void {
     resettingMicrophone
   )
     return;
+  if (!targetSelect.reportValidity()) return;
   if (
     !value("key") &&
     (standalone || !serverKey) &&
@@ -1255,6 +1320,7 @@ action("clear-key", () => {
   );
 });
 action("test", async () => {
+  if (!targetSelect.reportValidity()) return;
   testingProvider = true;
   render();
   try {

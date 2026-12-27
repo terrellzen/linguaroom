@@ -1165,7 +1165,7 @@ nav button {
   margin: 16px auto;
   gap: 7px;
 }
-#controls:not(:modal) > label :is(select, input) {
+#controls:not(:modal) > label:not(.check) :is(select, input) {
   padding: 11px;
   border: 1px solid #b8c6ce;
   border-radius: 13px;
@@ -1315,5 +1315,56 @@ nav button {
   .facing:not(.full) #dual {
     gap: 6px;
     padding-block: 4px;
+  }
+}
+
+#controls #direction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin: 12px 0;
+  background: var(--soft);
+  border-radius: 13px;
+  font-size: 15px;
+}
+#two-way {
+  order: 1;
+  appearance: none;
+  flex: none;
+  width: 42px;
+  height: 25px;
+  border-radius: 20px;
+  padding: 3px;
+  margin: 0;
+  background: var(--faint);
+  border: 0;
+  cursor: pointer;
+}
+#two-way:before {
+  display: block;
+  content: "";
+  background: white;
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+}
+#two-way:checked {
+  background: var(--accent);
+}
+#two-way:checked:before {
+  transform: translateX(17px);
+  background: var(--on);
+}
+#two-way:disabled {
+  cursor: default;
+}
+@media (forced-colors: active) {
+  #two-way {
+    appearance: auto;
+  }
+  #two-way:before {
+    display: none;
   }
 }

@@ -28,7 +28,8 @@ const channel = (t: Token) =>
 const same = (a: Token, b: Token) =>
   channel(a) === channel(b) &&
   a.speaker === b.speaker &&
-  a.language === b.language;
+  a.language === b.language &&
+  a.source_language === b.source_language;
 /** Final deltas commit once. Provisional suffix is rebuilt, never appended.
  * Runs are independent: translated tokens have no 1:1 mapping to source tokens.
  * Only active runs are retained; sealed transcript history belongs to the session. */
@@ -41,10 +42,20 @@ export class Normalizer {
   constructor(
     private target: string,
     private prefix: string,
+    private twoWay = false,
   ) {}
   private segment(tokens: Token[], index: number, final: boolean): Segment {
     const first = tokens[0];
     const c = first ? channel(first) : "original";
+    const sourceLanguage =
+      c === "original" ? first?.language : first?.source_language;
+    // Direction belongs to each run. Speakers can switch languages mid-session.
+    const destination =
+      sourceLanguage === "en"
+        ? this.target
+        : sourceLanguage === this.target
+          ? "en"
+          : "und";
     const text = tokens.map((t) => t.text).join("");
     return {
       id: `${this.prefix}-${index}`,
@@ -53,10 +64,13 @@ export class Normalizer {
       original: c === "original" ? text : "",
       translated: c === "translation" ? text : "",
       channel: c,
-      targetLanguage: this.target,
+      targetLanguage: this.twoWay
+        ? c === "translation"
+          ? (first.language ?? destination)
+          : destination
+        : this.target,
       speakerId: first?.speaker,
-      sourceLanguage:
-        c === "original" ? first?.language : first?.source_language,
+      sourceLanguage,
       ...(c === "original"
         ? { startMs: first?.start_ms, endMs: tokens.at(-1)?.end_ms }
         : {}),
