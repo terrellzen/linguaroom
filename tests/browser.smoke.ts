@@ -966,7 +966,10 @@ try {
   assert.equal(standaloneConnections, 12);
   assert.equal(await device.inputValue("#first-language"), "en");
   await device.selectOption("#first-language", "de");
-  assert.ok(await device.isDisabled('#target option[value="de"]'));
+  assert.equal(
+    await device.locator('#target option[value="de"]:disabled[hidden]').count(),
+    1,
+  );
   await device.selectOption("#target", "en");
   await device.selectOption("#first-language", "en");
   assert.equal(await device.inputValue("#target"), "");
