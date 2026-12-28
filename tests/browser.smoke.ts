@@ -477,8 +477,8 @@ try {
           if (pair)
             assert.deepEqual(config.translation, {
               type: "two_way",
-              language_a: "en",
-              language_b: "es",
+              language_a: "de",
+              language_b: "bg",
             });
           configured = true;
         } else if (!replied) {
@@ -497,15 +497,15 @@ try {
             ws.send(
               JSON.stringify({
                 tokens: [
-                  { ...token, text: "Hello", language: "en" },
+                  { ...token, text: "Hallo", language: "de" },
                   {
                     ...token,
-                    text: "Hola",
-                    language: "es",
-                    source_language: "en",
+                    text: "Здравей",
+                    language: "bg",
+                    source_language: "de",
                     translation_status: "translation",
                   },
-                  { ...token, text: "Gracias", language: "es" },
+                  { ...token, text: "Благодаря", language: "bg" },
                   { ...token, text: "<end>" },
                 ],
               }),
@@ -517,9 +517,9 @@ try {
                     tokens: [
                       {
                         ...token,
-                        text: "Thanks",
-                        language: "en",
-                        source_language: "es",
+                        text: "Danke",
+                        language: "de",
+                        source_language: "bg",
                         translation_status: "translation",
                       },
                       { ...token, text: "<end>" },
@@ -964,28 +964,37 @@ try {
   assert.equal(await device.inputValue("#target"), "");
   await device.click("#start");
   assert.equal(standaloneConnections, 12);
-  await device.selectOption("#target", "es");
+  assert.equal(await device.inputValue("#first-language"), "en");
+  await device.selectOption("#first-language", "de");
+  assert.ok(await device.isDisabled('#target option[value="de"]'));
+  await device.selectOption("#target", "en");
+  await device.selectOption("#first-language", "en");
+  assert.equal(await device.inputValue("#target"), "");
+  await device.selectOption("#first-language", "de");
+  await device.selectOption("#target", "bg");
   await device.click("#start");
+  assert.ok(await device.isDisabled("#first-language"));
   await device
     .locator("#captions")
-    .getByText("Thanks", { exact: true })
+    .getByText("Danke", { exact: true })
     .waitFor();
-  assert.equal(await device.textContent("#language"), "English ↔ Spanish");
+  assert.equal(await device.textContent("#language"), "German ↔ Bulgarian");
   assert.ok(await device.isDisabled("#two-way"));
   await device.locator("nav").getByText("Stage").click();
-  assert.equal(await device.textContent("#stagetranslation p"), "Thanks");
+  assert.equal(await device.textContent("#stagetranslation p"), "Danke");
   await device.locator("nav").getByText("Dual").click();
   assert.deepEqual(await device.locator("#dualoriginal p").allTextContents(), [
-    "Hello",
-    "Thanks",
+    "Hallo",
+    "Danke",
   ]);
   assert.deepEqual(
     await device.locator("#dualtranslation p").allTextContents(),
-    ["Hola", "Gracias"],
+    ["Здравей", "Благодаря"],
   );
+  assert.equal(await device.textContent("#pane-original h3"), "German");
   await device.click("#flip");
   await device.click("#swap");
-  assert.equal(await device.textContent("#dual .first h3"), "Spanish");
+  assert.equal(await device.textContent("#dual .first h3"), "Bulgarian");
   await device.click("#pause");
   await device.locator("#app.paused").waitFor();
   await device.screenshot({ path: "/tmp/two-way.png" });
@@ -1004,6 +1013,8 @@ try {
   await device.click(".close-settings");
   await device.click("#new");
   assert.equal(await device.isChecked("#two-way"), false);
+  assert.equal(await device.inputValue("#first-language"), "en");
+  assert.equal(await device.isVisible("#first-language"), false);
   assert.equal(await device.inputValue("#target"), "en");
   await device.selectOption("#target", "fr");
   assert.equal(await device.inputValue("#target"), "fr");

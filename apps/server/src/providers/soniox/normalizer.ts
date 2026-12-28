@@ -43,6 +43,7 @@ export class Normalizer {
     private target: string,
     private prefix: string,
     private twoWay = false,
+    private firstLanguage = "en",
   ) {}
   private segment(tokens: Token[], index: number, final: boolean): Segment {
     const first = tokens[0];
@@ -51,10 +52,10 @@ export class Normalizer {
       c === "original" ? first?.language : first?.source_language;
     // Direction belongs to each run. Speakers can switch languages mid-session.
     const destination =
-      sourceLanguage === "en"
+      sourceLanguage === this.firstLanguage
         ? this.target
         : sourceLanguage === this.target
-          ? "en"
+          ? this.firstLanguage
           : "und";
     const text = tokens.map((t) => t.text).join("");
     return {

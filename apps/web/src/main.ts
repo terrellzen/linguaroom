@@ -103,8 +103,11 @@ app.innerHTML = /* HTML */ `<header>
         >Session name<input id="name" value="My meeting" maxlength="100"
       /></label>
       <label class="check" id="direction"
-        ><input id="two-way" type="checkbox" />Two-way with English</label
+        ><input id="two-way" type="checkbox" />Two-way translation</label
       >
+      <label id="first-language-field" hidden
+        >First language<select id="first-language"></select
+      ></label>
       <label
         ><span id="target-label">Translate into</span
         ><select id="target" required></select
@@ -558,6 +561,7 @@ if (!viewer)
     local.room = null;
     document.querySelectorAll("[data-segment]").forEach((row) => row.remove());
     twoWay.checked = false;
+    firstSelect.value = "en";
     targetSelect.value = "en";
     syncDirection();
     el<HTMLInputElement>("name").value = "My meeting";
@@ -619,13 +623,15 @@ function layout() {
     el("stop").hidden = !meeting || ended;
     el("new").hidden = !ended;
     el("end-export").hidden = !ended;
-    targetSelect.disabled = twoWay.disabled = meeting;
+    firstSelect.disabled = targetSelect.disabled = twoWay.disabled = meeting;
     if (
       room &&
       (twoWay.checked !== Boolean(room.twoWay) ||
+        firstSelect.value !== (room.firstLanguage ?? "en") ||
         targetSelect.value !== room.target)
     ) {
       twoWay.checked = Boolean(room.twoWay);
+      firstSelect.value = room.firstLanguage ?? "en";
       targetSelect.value = room.target;
       syncDirection();
     }
@@ -637,12 +643,13 @@ function layout() {
       : "New meeting";
   }
   const target = names.of(room?.target ?? "en")!;
+  const first = names.of(room?.firstLanguage ?? "en")!;
   const splitByLanguage = bilingualPanes();
   el("language").textContent = room?.twoWay
-    ? "English ↔ " + target
+    ? first + " ↔ " + target
     : "Auto-detect  →  " + target;
   el("pane-original").querySelector("h3")!.textContent = splitByLanguage
-    ? "English"
+    ? first
     : "Originals";
   el("pane-translation").querySelector("h3")!.textContent =
     room?.twoWay && !splitByLanguage ? "Translations" : target;
@@ -773,35 +780,44 @@ for (const lang of languages) {
   const option = document.createElement("option");
   option.value = lang;
   option.textContent = `${names.of(lang)} (${lang})`;
+  el("first-language").append(option.cloneNode(true));
   el("target").append(option);
 }
 const targetSelect = el<HTMLSelectElement>("target");
 const twoWay = el<HTMLInputElement>("two-way");
-const english =
-  targetSelect.querySelector<HTMLOptionElement>('option[value="en"]')!;
+const firstSelect = el<HTMLSelectElement>("first-language");
+firstSelect.value = "en";
 const choose = new Option("Choose another language", "");
 choose.disabled = true;
 targetSelect.prepend(choose);
 targetSelect.value = "en";
 function syncDirection() {
-  english.disabled = english.hidden = twoWay.checked;
+  el("first-language-field").hidden = !twoWay.checked;
+  if (twoWay.checked && firstSelect.value === targetSelect.value)
+    targetSelect.value = "";
+  for (const option of Array.from(targetSelect.options)) {
+    if (option !== choose)
+      option.disabled = option.hidden =
+        twoWay.checked && option.value === firstSelect.value;
+  }
   choose.hidden = !twoWay.checked;
-  if (twoWay.checked && targetSelect.value === "en") targetSelect.value = "";
   if (!twoWay.checked && !targetSelect.value) targetSelect.value = "en";
   el("target-label").textContent = twoWay.checked
     ? "Second language"
     : "Translate into";
   settings.querySelector(".intro")!.textContent = twoWay.checked
-    ? "Speak English or the other language. LinguaRoom automatically translates each turn into the opposite language."
+    ? "Choose two languages. Speak either one and LinguaRoom translates into the other."
     : "LinguaRoom detects each speaker’s language automatically. Choose one translation language for this meeting.";
 }
-twoWay.onchange = syncDirection;
+twoWay.onchange = firstSelect.onchange = syncDirection;
 syncDirection();
 function options() {
   return {
     key: value("key") || undefined,
     target: value("target"),
-    ...(twoWay.checked ? { twoWay: true } : {}),
+    ...(twoWay.checked
+      ? { twoWay: true, firstLanguage: firstSelect.value }
+      : {}),
     name: value("name"),
     diarization: checked("diarization"),
     endpoint: checked("endpoint"),

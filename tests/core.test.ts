@@ -265,3 +265,42 @@ test("two-way translation validates a distinct partner and follows the language 
   );
   assert.doesNotMatch(exportTranscript(room, "srt"), /Hola|Thanks/);
 });
+
+test("two-way translation accepts arbitrary distinct supported languages", () => {
+  const pair = { twoWay: true, firstLanguage: "de", target: "bg" };
+  assert.deepEqual(configuration(startSchema.parse(pair)).translation, {
+    type: "two_way",
+    language_a: "de",
+    language_b: "bg",
+  });
+  assert.equal(startSchema.safeParse({ ...pair, target: "en" }).success, true);
+  assert.equal(startSchema.safeParse({ ...pair, target: "de" }).success, false);
+  assert.equal(
+    startSchema.safeParse({ ...pair, firstLanguage: "invalid" }).success,
+    false,
+  );
+  const n = new Normalizer(pair.target, "pair", true, pair.firstLanguage);
+  const runs = n.accept({
+    finished: true,
+    tokens: [
+      { text: "Hallo", language: "de", is_final: true },
+      {
+        text: "Здравей",
+        translation_status: "translation",
+        source_language: "de",
+        is_final: true,
+      },
+      { text: "Благодаря", language: "bg", is_final: true },
+      {
+        text: "Danke",
+        translation_status: "translation",
+        source_language: "bg",
+        is_final: true,
+      },
+    ],
+  });
+  assert.deepEqual(
+    runs.map((s) => s.targetLanguage),
+    ["bg", "bg", "de", "de"],
+  );
+});

@@ -66,13 +66,14 @@ export const startSchema = z
     key: z.string().min(8).max(512).optional(),
     target: z.enum(languages),
     twoWay: z.boolean().optional(),
+    firstLanguage: z.enum(languages).optional(),
     name: z.string().max(100).default("Meeting"),
     diarization: z.boolean().default(true),
     endpoint: z.boolean().default(true),
     save: z.boolean().default(false),
   })
   .strict()
-  .refine((s) => !s.twoWay || s.target !== "en", {
+  .refine((s) => !s.twoWay || s.target !== (s.firstLanguage ?? "en"), {
     path: ["target"],
     message: "Choose a second language for two-way translation.",
   });
@@ -114,6 +115,7 @@ export interface Snapshot {
   name: string;
   target: string;
   twoWay?: boolean;
+  firstLanguage?: string;
   state: string;
   segments: Segment[];
   speakers: Record<string, string>;

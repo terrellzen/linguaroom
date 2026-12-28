@@ -119,7 +119,12 @@ test("viewer snapshot reconnect, no new provider connection, read-only socket", 
       method: "POST",
       url: "/api/session",
       headers: f.headers,
-      payload: { target: "es", twoWay: true, key: "testsecret" },
+      payload: {
+        target: "es",
+        firstLanguage: "de",
+        twoWay: true,
+        key: "testsecret",
+      },
     });
     const token = result.json().viewerUrl.split("#")[1];
     const connect = () =>
@@ -135,6 +140,7 @@ test("viewer snapshot reconnect, no new provider connection, read-only socket", 
       });
       assert.equal(JSON.parse(snapshot).room.target, "es");
       assert.equal(JSON.parse(snapshot).room.twoWay, true);
+      assert.equal(JSON.parse(snapshot).room.firstLanguage, "de");
       ws.send("attempt mutation");
       await new Promise<void>((resolve) =>
         ws.once("close", (code) => {

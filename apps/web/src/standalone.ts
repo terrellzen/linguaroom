@@ -38,7 +38,9 @@ export class StandaloneSession {
       id: crypto.randomUUID(),
       name: options.name,
       target: options.target,
-      ...(options.twoWay ? { twoWay: true } : {}),
+      ...(options.twoWay
+        ? { twoWay: true, firstLanguage: options.firstLanguage ?? "en" }
+        : {}),
       state: "connecting",
       segments: [],
       speakers: {},
@@ -51,7 +53,12 @@ export class StandaloneSession {
       },
     };
     const room = this.room;
-    const normalizer = new Normalizer(options.target, room.id, options.twoWay);
+    const normalizer = new Normalizer(
+      options.target,
+      room.id,
+      options.twoWay,
+      options.firstLanguage,
+    );
     let ending = false;
     this.publish();
     await new Promise<void>((resolve, reject) => {

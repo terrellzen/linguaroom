@@ -35,6 +35,7 @@ export class SonioxProvider implements SpeechProvider {
       options.target,
       randomUUID(),
       options.twoWay,
+      options.firstLanguage,
     );
     let ending = false;
     let timer: NodeJS.Timeout | undefined;
